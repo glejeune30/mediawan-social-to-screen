@@ -61,6 +61,15 @@ export function render(el, store) {
     });
     if (input.type === "range") paint(input);
   });
+  el.querySelectorAll("[data-chip]").forEach((c) => { c.onclick = () => {
+    const key = c.dataset.chip;
+    const cur = new Set(store.state.settings[key] || []);
+    cur.has(c.dataset.v) ? cur.delete(c.dataset.v) : cur.add(c.dataset.v);
+    c.classList.toggle("on", cur.has(c.dataset.v));
+    const out = el.querySelector(`[data-out="${key}"]`);
+    if (out) out.textContent = cur.size ? `${cur.size} choisi${cur.size > 1 ? "s" : ""}` : "aucun";
+    store.setSettings({ [key]: [...cur] });
+  }; });
   el.querySelectorAll("[data-preset]").forEach((b) => { b.onclick = () => {
     const p = PRESETS.find((x) => x.id === b.dataset.preset);
     const cur = store.state.settings;
@@ -98,6 +107,13 @@ function field(f, s, data) {
     control = `<input type="range" data-key="${f.key}" data-num="1" min="${f.min}" max="${f.max}" step="${f.step}" value="${v}">`;
   } else if (f.type === "toggle") {
     control = `<label class="switch"><input type="checkbox" data-key="${f.key}" ${v ? "checked" : ""}><span></span></label>`;
+  } else if (f.type === "chips") {   // several choices: a list of values
+    const chosen = new Set(Array.isArray(v) ? v : []);
+    return `<div class="field"><div class="field-row"><span class="field-label">${esc(f.label)}</span>
+      <span class="field-val" data-out="${f.key}">${chosen.size ? `${chosen.size} choisi${chosen.size > 1 ? "s" : ""}` : "aucun"}</span></div>
+      <div class="chips-field">${options(f, data).map(([val, lab]) =>
+        `<span class="chip ${chosen.has(val) ? "on" : ""}" data-chip="${f.key}" data-v="${esc(val)}">${esc(lab)}</span>`).join("")}</div>
+      ${f.help ? `<div class="field-help">${esc(f.help)}</div>` : ""}</div>`;
   } else if (f.type === "select") {
     const opts = options(f, data);
     const numeric = opts.every(([val]) => typeof val === "number");

@@ -6,6 +6,8 @@ Run:  python server.py            then open http://localhost:8600
 Endpoints:
   GET  /              the interface (web/index.html)
   GET  /api/status    state of the data refresh
+  GET  /api/suivi     the team's follow-up board (data/team/suivi.json)
+  POST /api/suivi     saves it
   POST /api/refresh   collects this week's data and rebuilds web/data/radar.json, in the
                       background (scripts/run_watchlist.py, about 10 minutes)
 """
@@ -24,6 +26,15 @@ ROOT = Path(__file__).resolve().parent
 WEB = ROOT / "web"
 STATUS = {"running": False, "step": "", "ok": None, "started": None, "finished": None, "log": ""}
 LOCK = threading.Lock()
+# the team's follow-up board (stage, rights, notes): kept on this computer, not on GitHub
+SUIVI = ROOT / "data" / "team" / "suivi.json"
+
+
+def read_suivi() -> dict:
+    try:
+        return json.loads(SUIVI.read_text(encoding="utf-8"))
+    except (FileNotFoundError, json.JSONDecodeError):
+        return {}
 
 
 # progress lines printed by scripts/run_watchlist.py -> label shown on the button
@@ -31,6 +42,7 @@ STEPS = {
     "1/4": "1/4 · AniList : webtoons en tendance…",
     "2/4": "2/4 · Open Library : romans récents…",
     "3/4": "3/4 · Wikipedia : pages et vues…",
+    "Enrichment": "Droits, sagas, traductions, presse…",
     "4/4": "4/4 · Calcul des scores…",
     "saved ": "Mise à jour de l'interface…",
 }
@@ -76,6 +88,8 @@ class Handler(SimpleHTTPRequestHandler):
     def do_GET(self):
         if self.path.startswith("/api/status"):
             return self._json(STATUS)
+        if self.path.startswith("/api/suivi"):
+            return self._json(read_suivi())
         return super().do_GET()
 
     def do_POST(self):
@@ -85,6 +99,20 @@ class Handler(SimpleHTTPRequestHandler):
                     STATUS["running"] = True
                     threading.Thread(target=refresh_job, daemon=True).start()
             return self._json({"started": True}, 202)
+        if self.path.startswith("/api/suivi"):
+            try:
+                length = int(self.headers.get("Content-Length", 0))
+                data = json.loads(self.rfile.read(min(length, 2_000_000)) or b"{}")
+                if not isinstance(data, dict):
+                    raise ValueError("expected an object")
+            except (ValueError, json.JSONDecodeError) as exc:
+                return self._json({"error": str(exc)}, 400)
+            with LOCK:
+                SUIVI.parent.mkdir(parents=True, exist_ok=True)
+                tmp = SUIVI.with_suffix(".tmp")
+                tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+                tmp.replace(SUIVI)
+            return self._json({"saved": len(data)})
         self.send_error(404)
 
     def end_headers(self):

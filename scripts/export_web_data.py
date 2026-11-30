@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -20,6 +21,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from radar.config import RAW, PROCESSED, SEEDS  # noqa: E402
 from radar.watchlist import clean_books, revalidate, score  # noqa: E402
+from radar.enrich import merge_enrichment  # noqa: E402
 
 OUT = ROOT / "web" / "data" / "radar.json"
 
@@ -40,6 +42,35 @@ def clean(v):
     return v
 
 
+def enrichment(r) -> dict:
+    """Rights, series and reach of one story, with readable names for the interface."""
+    g = lambda c: clean(getattr(r, c, None))  # noqa: E731
+    items = getattr(r, "press_items", None)
+    series = g("wd_series")
+    return {
+        "wdAdaptations": g("wd_adaptations"),
+        "wdSeries": None if isinstance(series, str) and re.fullmatch(r"Q\d+", series) else series,
+        "wdSeriesParts": g("wd_series_parts"), "wdItem": g("wd_item"),
+        "muUrl": g("mu_url"), "muLicensedEn": g("mu_licensed_en"), "muEnPublishers": g("mu_en_publishers"),
+        "muForeignPublishers": g("mu_foreign_publishers"), "muCompleted": g("mu_completed"),
+        "muChapters": g("mu_chapters"), "muAnime": g("mu_anime"),
+        "olLanguages": g("ol_languages"), "olEditions": g("ol_editions"),
+        "press": json.loads(items) if isinstance(items, str) else [],
+    }
+
+
+def load_history() -> dict[str, list]:
+    """Status and score of each story at every archived collection (data/history)."""
+    files = sorted((ROOT / "data" / "history").glob("watchlist_*.csv"))
+    if not files:
+        return {}
+    h = pd.concat([pd.read_csv(f, usecols=["story_id", "status", "score", "snapshot"]) for f in files])
+    out: dict[str, list] = {}
+    for r in h.sort_values("snapshot").itertuples():
+        out.setdefault(r.story_id, []).append([r.snapshot, r.status, clean(r.score)])
+    return out
+
+
 def bench() -> dict | None:
     """The test bench (scripts/run_bench.py): every rule replayed on adapted and control titles."""
     res_path, sum_path = PROCESSED / "bench_results.csv", PROCESSED / "bench_summary.json"
@@ -58,10 +89,11 @@ def main() -> None:
     raw = pd.read_csv(RAW / "watchlist_raw.csv").drop_duplicates("story_id")
     raw["adaptation"] = raw["adaptation"].where(raw["adaptation"].notna(), None)
     raw["wiki_adapted"] = raw["wiki_adapted"].fillna(False).astype(bool)
-    stories = clean_books(revalidate(raw))
+    stories = merge_enrichment(clean_books(revalidate(raw)))
     ref = score(stories).set_index("story_id")
 
     series = pd.read_csv(PROCESSED / "watchlist_series.csv")
+    history = load_history()
     out_stories = []
     for r in stories.itertuples():
         p = ref.loc[r.story_id]
@@ -88,6 +120,9 @@ def main() -> None:
                 ("wikiAgeMonths", "wiki_page_age_months")]},
             "py": {"score": clean(p["score"]), "status": p["status"], "accel": clean(p["accel"]),
                    "unaware": clean(p["unaware"]), "spreading": clean(p["spreading"])},
+            # what the buzz does not tell: rights, series, reach (src/radar/enrich.py)
+            "x": enrichment(r),
+            "history": history.get(r.story_id, []),
         })
 
     ids = {s["id"] for s in out_stories}

@@ -170,6 +170,28 @@ few months and refused about half of the requests).
 Outputs: `data/processed/bench_results.csv`, `data/processed/bench_summary.json`, and the Tests
 page of the interface.
 
+## 8. Rights and potential: the enrichment (30 Nov, `scripts/run_enrich.py`)
+
+The test bench showed that buzz surfaces candidates but cannot choose between them. The choice
+rests on what buzz does not measure, so each collection now adds, from public sources without keys:
+
+| Question | Source | What we keep |
+|---|---|---|
+| Is it already adapted, or announced? | Wikidata, property "based on" (P144) | films, TV series, anime, announced projects; one found = status "Already adapted" |
+| Has a deal been reported? | RSS feeds of Deadline, Variety, The Hollywood Reporter, Anime News Network | headlines naming the story together with deal words (option, rights, series, film…), shown on the story page to check by hand |
+| Who can we talk to? | MangaUpdates | foreign licences of a webtoon (e.g. 41 of 50 webtoons this week have an English publisher) |
+| Can it feed several seasons? | Wikidata (series of a book, number of volumes), MangaUpdates (chapters, completed) | shown on the story page; "Prime aux sagas" extension |
+| Does it travel? | Open Library editions | languages of the editions; "Potentiel international" extension |
+
+The feeds only keep their latest items, so the headline archive (`data/raw/press_headlines.csv`)
+grows with each collection: the press check gets better week after week. First run (30 Nov):
+Wikidata confirmed 5 adaptations already flagged by AniList or Wikipedia, no new one; 72 headlines
+archived, none naming a story of the radar yet.
+
+None of these enter the base score: they are shown on each story page, used by the team's
+follow-up board, and can add points through extensions (off by default). Like any new source, they
+go through the test bench before changing the rules.
+
 ## Known limits
 
 - **Survivorship bias**: we start from known successes. The control set is there to correct it.

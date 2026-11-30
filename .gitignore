@@ -25,6 +25,10 @@ desktop.ini
 
 # official partner logos (trademarks): kept on our computers, not in the public repository
 web/assets/partners/
+# the team's follow-up board and notes on rights: private, shared by export / import
+data/team/
+# archive of trade-press headlines (third-party text): kept locally, not republished
+data/raw/press_headlines.csv
 
 # copy of exports/story_radar.html at the root of the folder, for convenience
 /story_radar.html

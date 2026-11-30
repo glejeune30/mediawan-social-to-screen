@@ -1,16 +1,20 @@
 // The story page, opened as a panel on the right.
-import { STATUS } from "../config.js";
+import { STATUS, STAGES, RIGHTS } from "../config.js";
 import { lineChart, barChart, scoreRing } from "../charts.js";
-import { esc, icon, pill, cover, fmtLabel } from "../ui.js";
+import { esc, icon, pill, cover, fmtLabel, fmtDate, nf } from "../ui.js";
 
 const panel = () => document.querySelector("#drawer .drawer-panel");
+let current = null;   // id of the story shown
 
 export function openStory(store, id) {
   const r = store.find(id);
   if (!r) return;
+  current = id;
   const s = store.state.settings;
   const ser = store.state.data.series[id] || {};
   const st = STATUS[r.status];
+  const f = store.state.suivi[id];
+  const x = r.x || {};
   const sum = Math.max(1, s.wAccel + s.wUnaware + s.wSpread);
   const parts = [
     ["Accélération", r.accel, s.wAccel / sum, "#FF5A4E", `${Math.round(r.accel * 100)}e centile de son format`],
@@ -28,7 +32,7 @@ export function openStory(store, id) {
   let wiki = `<div class="callout"><b>Pas encore de page Wikipedia en anglais.</b> Le grand public ne la connaît pas :
     Heartstopper non plus n'en avait pas quand Netflix a commandé la série.</div>`;
   if (ser.wikipedia_views?.length) {
-    const pts = ser.wikipedia_views.map(([x, v]) => [x, v, new Date(x).toLocaleDateString("fr-FR", { month: "short", year: "2-digit" })]);
+    const pts = ser.wikipedia_views.map(([d, v]) => [d, v, new Date(d).toLocaleDateString("fr-FR", { month: "short", year: "2-digit" })]);
     wiki = `<div><h3>Vues Wikipedia par mois</h3>${barChart(pts, { every: 4, label: "Vues Wikipedia" })}</div>`;
   }
 
@@ -40,6 +44,8 @@ export function openStory(store, id) {
         <h2>${esc(r.title)}</h2>
         <div class="d-meta">${esc(r.author || "Auteur inconnu")} · ${fmtLabel(r.format)}${r.year ? ` · première publication ${r.year}` : ""}</div>
         <div class="d-tags">${r.genres.map((g) => `<span class="tag">${esc(g)}</span>`).join("")}</div>
+        <button class="btn d-follow ${f ? "on" : ""}" id="d-follow">${icon(f ? "check" : "bookmark", 16)}
+          ${f ? `Suivie · ${esc(STAGES.find((x) => x.id === f.stage)?.label || "")}` : "Suivre"}</button>
       </div>
       <button class="d-close" aria-label="Fermer">${icon("close", 18)}</button>
     </div>
@@ -48,32 +54,117 @@ export function openStory(store, id) {
         <div><div class="muted" style="font-size:13px">Score d'émergence${r.extras.length
           ? ` · dont ${r.score - r.baseScore >= 0 ? "+" : ""}${r.score - r.baseScore} par les extensions` : ""}</div>
         <div class="todo"><b>Que faire :</b> ${esc(st.help)}</div></div></div>
-      <div><h3>Pourquoi ce statut</h3><ul class="reasons">${r.reasons.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>
+      ${f ? followBlock(f) : ""}
+      <div><h3>Pourquoi ce statut</h3><ul class="reasons">${r.reasons.map((t) => `<li>${esc(t)}</li>`).join("")}</ul></div>
       <div class="parts"><h3>D'où vient le score</h3>
         ${parts.map(([lab, val, w, col, note]) => `<div class="part"><span>${lab}<div class="muted" style="font-size:11.5px">${esc(note)}</div></span>
           <span class="bar"><i style="width:${Math.round(val * 100)}%;background:${col}"></i></span>
           <span class="pts">+${Math.round(100 * w * val)}</span></div>`).join("")}
-        ${r.extras.map((x) => `<div class="part part-ext"><span>${esc(x.label)}<div class="muted" style="font-size:11.5px">${esc(x.reason)}</div></span>
+        ${r.extras.map((e) => `<div class="part part-ext"><span>${esc(e.label)}<div class="muted" style="font-size:11.5px">${esc(e.reason)}</div></span>
           <span class="ext-badge">${icon("blocks", 14)} extension</span>
-          <span class="pts">${x.points > 0 ? "+" : ""}${x.points}</span></div>`).join("")}
+          <span class="pts">${e.points > 0 ? "+" : ""}${e.points}</span></div>`).join("")}
       </div>
+      ${rightsBlock(r, x)}
+      ${potentialBlock(r, x)}
       ${community}
       ${wiki}
+      ${historyBlock(r)}
       <div class="d-links">
         <a class="btn" href="${esc(r.src)}" target="_blank" rel="noopener">${icon("external", 16)} ${r.format === "Webtoon" ? "Page AniList" : "Page Open Library"}</a>
         ${r.wikiUrl ? `<a class="btn" href="${esc(r.wikiUrl)}" target="_blank" rel="noopener">${icon("external", 16)} Wikipedia</a>` : ""}
+        ${x.muUrl ? `<a class="btn" href="${esc(x.muUrl)}" target="_blank" rel="noopener">${icon("external", 16)} MangaUpdates</a>` : ""}
         <a class="btn" href="https://www.google.com/search?q=${encodeURIComponent(`"${r.title}" adaptation rights`)}" target="_blank" rel="noopener">${icon("search", 16)} Chercher les droits</a>
       </div>
     </div>`;
   const drawer = document.getElementById("drawer");
   drawer.classList.add("open");
   drawer.setAttribute("aria-hidden", "false");
-  panel().querySelector(".d-close").onclick = closeStory;
-  panel().scrollTop = 0;
+  const p = panel();
+  p.querySelector(".d-close").onclick = closeStory;
+  p.scrollTop = 0;
+
+  // follow-up controls
+  p.querySelector("#d-follow").onclick = () => {
+    if (!store.state.suivi[id]) store.setSuivi(id, {});
+    const top = p.scrollTop; openStory(store, id); panel().scrollTop = top;
+    setTimeout(() => panel().querySelector(".follow")?.scrollIntoView({ behavior: "smooth", block: "nearest" }), 50);
+  };
+  const refresh = () => { const top = p.scrollTop; openStory(store, id); panel().scrollTop = top; };
+  p.querySelectorAll("[data-stage]").forEach((b) => { b.onclick = () => { store.setSuivi(id, { stage: b.dataset.stage, followedStatus: r.status }); refresh(); }; });
+  p.querySelector("#d-rights")?.addEventListener("change", (e) => { store.setSuivi(id, { rights: e.target.value, followedStatus: r.status }); refresh(); });
+  // text fields: saved half a second after the last key
+  let timer = null;
+  const later = (patch) => { clearTimeout(timer); timer = setTimeout(() => store.setSuivi(id, patch), 500); };
+  p.querySelector("#d-note")?.addEventListener("input", (e) => later({ note: e.target.value }));
+  p.querySelector("#d-reason")?.addEventListener("input", (e) => later({ reason: e.target.value }));
+  p.querySelector("#d-unfollow")?.addEventListener("click", () => { store.setSuivi(id, null); refresh(); });
+}
+
+function followBlock(f) {
+  return `<div class="follow">
+    <h3>${icon("kanban", 16)} Suivi de l'équipe</h3>
+    <div class="seg stage-seg">${STAGES.map((s) => `<button data-stage="${s.id}" class="${f.stage === s.id ? "on" : ""}">${esc(s.label)}</button>`).join("")}</div>
+    <div class="follow-row"><label class="field-label" for="d-rights">Droits</label>
+      <select id="d-rights">${RIGHTS.map((x) => `<option value="${x.id}" ${f.rights === x.id ? "selected" : ""}>${esc(x.label)}</option>`).join("")}</select></div>
+    <textarea id="d-note" rows="3" placeholder="Avis de lecture, ayant droit, prochaine étape…">${esc(f.note || "")}</textarea>
+    ${f.stage === "dropped" ? `<input id="d-reason" type="text" placeholder="Raison de l'abandon (droits pris, genre, qualité…)" value="${esc(f.reason || "")}">` : ""}
+    <div class="follow-foot"><span class="muted">${f.updated ? `Mis à jour le ${esc(fmtDate(f.updated, { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }))}` : ""}</span>
+      <button class="linkbtn" id="d-unfollow">Ne plus suivre</button></div>
+  </div>`;
+}
+
+/** What our sources say about the rights: adaptations listed, trade press, licences. */
+function rightsBlock(r, x) {
+  const items = [];
+  if (r.adapted) items.push(["warn", `Adaptation déjà listée : ${r.adaptation || "voir les sources"}`]);
+  if (x.wdAdaptations && !r.adapted) items.push(["warn", `Wikidata : ${x.wdAdaptations}`]);
+  if (x.press?.length) {
+    items.push(["warn", `Citée dans la presse professionnelle avec des mots de contrat (option, droits, série…) :`]);
+    for (const p of x.press) items.push(["press", `<a href="${esc(p.link)}" target="_blank" rel="noopener">${esc(p.title)}</a>
+      <span class="muted"> · ${esc(p.outlet)}${p.date ? `, ${esc(fmtDate(p.date, { day: "numeric", month: "short", year: "numeric" }))}` : ""}</span>`, true]);
+  }
+  if (r.format === "Webtoon" && x.muLicensedEn !== null && x.muLicensedEn !== undefined) {
+    items.push(["info", x.muLicensedEn
+      ? `Licence d'édition en anglais : ${esc(x.muEnPublishers || "oui")}. L'éditeur d'origine vend déjà ses droits à l'étranger : un interlocuteur à contacter.`
+      : "Pas encore d'édition anglaise sous licence (MangaUpdates).", true]);
+  }
+  if (!items.some(([k]) => k === "warn")) {
+    items.unshift(["ok", "Aucune trace de contrat dans nos sources (AniList, Wikipedia, Wikidata, presse professionnelle archivée). À confirmer auprès de l'éditeur."]);
+  }
+  return `<div class="rights"><h3>${icon("shield", 16)} Droits et contrats</h3>
+    <ul class="checks">${items.map(([k, t, html]) => `<li class="chk-${k}">${html ? t : esc(t)}</li>`).join("")}</ul></div>`;
+}
+
+/** Series potential and international reach. */
+function potentialBlock(r, x) {
+  const rows = [];
+  if (x.wdSeries || x.wdSeriesParts > 1) {
+    rows.push([icon("layers", 15), `${x.wdSeries ? `Tome d'une série : <b>${esc(x.wdSeries)}</b>` : "Fait partie d'une série"}${
+      x.wdSeriesParts ? ` (${x.wdSeriesParts} tome${x.wdSeriesParts > 1 ? "s" : ""} sur Wikidata)` : ""}`]);
+  }
+  if (x.muChapters) rows.push([icon("layers", 15), `${nf.format(x.muChapters)} chapitres${x.muCompleted ? ", série terminée" : ", en cours"}`]);
+  if (x.olLanguages) rows.push([icon("globe", 15), `Éditions en <b>${x.olLanguages}</b> langue${x.olLanguages > 1 ? "s" : ""} (${nf.format(x.olEditions || 0)} éditions sur Open Library)`]);
+  if (x.muForeignPublishers) rows.push([icon("globe", 15), `<b>${x.muForeignPublishers}</b> éditeur${x.muForeignPublishers > 1 ? "s" : ""} hors de Corée`]);
+  if (!rows.length) return "";
+  return `<div><h3>${icon("target", 16)} Potentiel</h3><ul class="checks">${rows.map(([i, t]) => `<li class="chk-pot">${i}<span>${t}</span></li>`).join("")}</ul></div>`;
+}
+
+function historyBlock(r) {
+  const h = r.history || [];
+  if (!h.length) return "";
+  if (h.length === 1) {
+    return `<div class="muted" style="font-size:13px">${icon("history", 14)} Historique : un seul relevé
+      (${esc(fmtDate(h[0][0], { day: "numeric", month: "long" }))}). Il s'enrichit à chaque collecte.</div>`;
+  }
+  return `<div><h3>${icon("history", 16)} Historique</h3><div class="hist">${h.map(([d, status, score]) =>
+    `<div class="hist-pt"><span class="muted">${esc(fmtDate(d, { day: "numeric", month: "short" }))}</span>${pill(status, true)}<b>${score}</b></div>`).join("")}</div></div>`;
 }
 
 export function closeStory() {
+  current = null;
   const drawer = document.getElementById("drawer");
   drawer.classList.remove("open");
   drawer.setAttribute("aria-hidden", "true");
 }
+
+export const openedStory = () => current;

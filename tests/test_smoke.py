@@ -81,6 +81,20 @@ def test_bench_double_confirmation_needs_two_sources():
     assert not run_bench.apply_rules(df)["double"].any()
 
 
+def test_press_matches_need_title_and_deal_words():
+    """A headline counts only if it names the story AND talks about rights or adaptation;
+    short one-word titles are skipped (too many false matches)."""
+    from radar.enrich import press_matches
+    press = pd.DataFrame({
+        "date": ["2026-11-30"] * 3, "outlet": ["Deadline"] * 3, "link": ["a", "b", "c"],
+        "title": ["Netflix options 'King of Greed' for a series", "King of Greed tops the charts",
+                  "Verity film rights sold"],
+        "summary": ["", "", ""]})
+    stories = pd.DataFrame({"story_id": ["s1", "s2"], "title": ["King of Greed", "Verity"]})
+    m = press_matches(stories, press)
+    assert m["story_id"].tolist() == ["s1"] and int(m["press_hits"].iloc[0]) == 1
+
+
 def test_web_server_serves_interface():
     """server.py serves the interface (JS as JavaScript, or browsers refuse the modules) and its data."""
     import json
@@ -102,6 +116,7 @@ def test_web_server_serves_interface():
         for js in ["/js/main.js", "/js/scoring.js", "/js/extensions/index.js"]:
             assert get(js)[0].startswith("text/javascript"), js
         assert json.loads(get("/api/status")[1])["running"] is False
+        assert isinstance(json.loads(get("/api/suivi")[1]), dict)
         if (ROOT / "web" / "data" / "radar.json").exists():
             data = json.loads(get("/data/radar.json")[1])
             assert data["stories"] and all("py" in s and "s" in s for s in data["stories"])

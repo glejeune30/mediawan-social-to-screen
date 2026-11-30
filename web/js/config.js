@@ -99,9 +99,25 @@ export const PRESETS = [
               actNowNeedsSpread: false } },
 ];
 
+// The team's follow-up board: the stages a story goes through, and what we know of its rights.
+export const STAGES = [
+  { id: "spotted", label: "Repérée", help: "À lire en priorité." },
+  { id: "read", label: "Lue", help: "Lue par l'équipe, avis rédigé." },
+  { id: "rights", label: "Droits vérifiés", help: "Ayant droit identifié, disponibilité connue." },
+  { id: "proposed", label: "Proposée", help: "Présentée à une équipe de développement." },
+  { id: "dropped", label: "Écartée", help: "Avec la raison, pour ne pas y revenir." },
+];
+export const RIGHTS = [
+  { id: "unknown", label: "Droits inconnus", color: "#B7AFCB", text: "#1F1A2E" },
+  { id: "free", label: "Droits libres", color: "#2E9E6A", text: "#FFFFFF" },
+  { id: "talks", label: "En discussion", color: "#E9A23B", text: "#1F1A2E" },
+  { id: "optioned", label: "Déjà optionnés", color: "#FF5A4E", text: "#FFFFFF" },
+];
+
 export const NAV = [
   { id: "radar", label: "Radar", icon: "radar" },
   { id: "liste", label: "Liste", icon: "list" },
+  { id: "suivi", label: "Suivi", icon: "kanban" },
   { id: "tests", label: "Tests", icon: "chart" },
   { id: "methode", label: "Méthode", icon: "book" },
   { id: "reglages", label: "Réglages", icon: "sliders" },
@@ -112,6 +128,11 @@ export const SOURCES = [
   ["Open Library", "Lecteurs de livres (communauté)", "API publique, sans clé", "live"],
   ["Wikipedia", "Notoriété auprès du grand public", "API officielle, sans clé", "live"],
   ["Google Trends", "Recherches du grand public (test sur le passé)", "Client non officiel", "live"],
+  ["Wikidata", "Films, séries, animes tirés d'une histoire ; séries de livres", "API officielle, sans clé", "live"],
+  ["MangaUpdates", "Licences étrangères, chapitres, série terminée (webtoons)", "API officielle, sans clé", "live"],
+  ["Open Library (éditions)", "Langues de traduction (livres)", "API publique, sans clé", "live"],
+  ["Presse professionnelle", "Annonces de contrats : Deadline, Variety, Hollywood Reporter, Anime News Network", "Flux RSS publics, archivés à chaque collecte", "live"],
+  ["TMDB", "Genres qui marchent à l'écran, adaptations existantes", "API officielle, clé gratuite", "planned"],
   ["YouTube", "BookTube et critiques de webtoons", "API officielle, clé gratuite", "ready"],
   ["Reddit", "Communautés de fans", "API officielle, clé gratuite", "ready"],
   ["NYT Best Sellers", "Vérité terrain pour les livres", "API officielle, clé gratuite", "ready"],

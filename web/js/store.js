@@ -1,8 +1,10 @@
-// Story Radar — application state: data, settings (saved in the browser), filters.
+// Story Radar — application state: data, settings (saved in the browser), filters, and the
+// team's follow-up board (saved by the local server in data/team/suivi.json, or in the browser).
 import { DEFAULT_SETTINGS } from "./config.js";
 import { scoreAll, inScope } from "./scoring.js";
 
 const KEY = "storyRadar.settings.v1";
+const SUIVI_KEY = "storyRadar.suivi.v1";
 
 function loadSettings() {
   try {
@@ -17,8 +19,10 @@ export function createStore(data) {
     data,
     settings: loadSettings(),
     filters: { q: "", format: "all", statuses: new Set(["Act now", "Prepare", "Watch"]), genres: new Set(),
-               sort: "status", layout: "cards" },
+               sort: "status", layout: "cards", yearMin: 0, followedOnly: false },
     scored: [],
+    suivi: {},            // story id -> { stage, rights, note, reason, followedStatus, updated }
+    suiviMode: "local",   // "server": data/team/suivi.json ; "local": this browser only
   };
   const rescore = () => {
     const all = scoreAll(state.data.stories, state.settings);
@@ -27,6 +31,18 @@ export function createStore(data) {
       && !(state.settings.hideAdapted && r.status === "Already adapted"));
   };
   const emit = (what) => listeners.forEach((fn) => fn(what));
+  let saveTimer = null;
+  const saveSuivi = () => {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(async () => {
+      localStorage.setItem(SUIVI_KEY, JSON.stringify(state.suivi));   // always a local copy
+      if (state.suiviMode !== "server") return;
+      try {
+        await fetch("api/suivi", { method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(state.suivi) });
+      } catch { /* the local copy stays */ }
+    }, 400);
+  };
   rescore();
   return {
     state,
@@ -44,6 +60,34 @@ export function createStore(data) {
     setFilters(patch) { Object.assign(state.filters, patch); emit("filters"); },
     setData(d) { state.data = d; rescore(); emit("data"); },
     find(id) { return state.scoredAll.find((r) => r.id === id); },
+
+    /** Loads the board: from the local server if it runs, otherwise from this browser. */
+    async loadSuivi() {
+      try {
+        const r = await fetch("api/suivi", { cache: "no-store" });
+        if (!r.ok) throw new Error(String(r.status));
+        state.suivi = await r.json();
+        state.suiviMode = "server";
+        const local = JSON.parse(localStorage.getItem(SUIVI_KEY) || "{}");
+        if (!Object.keys(state.suivi).length && Object.keys(local).length) {   // first run with a server
+          state.suivi = local; saveSuivi();
+        }
+      } catch {
+        state.suivi = JSON.parse(localStorage.getItem(SUIVI_KEY) || "{}");
+        state.suiviMode = "local";
+      }
+    },
+    /** patch = null stops following the story. */
+    setSuivi(id, patch) {
+      if (patch === null) delete state.suivi[id];
+      else {
+        const cur = state.suivi[id] || { stage: "spotted", rights: "unknown", note: "", reason: "",
+          followedStatus: this.find(id)?.status || null };
+        state.suivi[id] = { ...cur, ...patch, updated: new Date().toISOString() };
+      }
+      saveSuivi(); emit("suivi");
+    },
+    replaceSuivi(all) { state.suivi = all; saveSuivi(); emit("suivi"); },
   };
 }
 
@@ -55,6 +99,8 @@ export function filtered(state) {
     (f.format === "all" || r.format === f.format)
     && f.statuses.has(r.status)
     && (!f.genres.size || r.genres.some((g) => f.genres.has(g)))
+    && (!f.yearMin || (r.year && r.year >= f.yearMin))
+    && (!f.followedOnly || state.suivi[r.id])
     && (!q || r.title.toLowerCase().includes(q) || r.author.toLowerCase().includes(q)));
   if (f.sort === "score") rows = [...rows].sort((a, b) => b.score - a.score);
   if (f.sort === "accel") rows = [...rows].sort((a, b) => b.accel - a.accel);

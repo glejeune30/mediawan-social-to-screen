@@ -32,7 +32,7 @@ web/
     charts.js             les graphiques en SVG (radar, carte, courbes, frise des tests)
     ui.js                 petits outils : icônes, pastilles de statut, couvertures, formats
     main.js               démarrage, menu, navigation entre les pages
-    views/                une page = un fichier (radar, list, tests, method, settings, drawer)
+    views/                une page = un fichier (radar, list, suivi, tests, method, settings, drawer)
     extensions/           vos idées, une par fichier (voir plus bas)
 ```
 
@@ -78,13 +78,18 @@ et s'affichent dans la fiche de l'histoire, avec la raison. Le **statut**, lui, 
 il dépend des règles du radar (accélération, notoriété). Une extension qui plante est ignorée et
 signalée dans la console du navigateur ; elle ne casse pas le radar.
 
-Trois exemples sont fournis, éteints par défaut :
+Six extensions sont fournies, éteintes par défaut :
 
 | Fichier | Ce qu'il fait |
 |---|---|
-| `bonus-genre.js` | des points pour le genre que l'équipe cherche en ce moment |
+| `adequation-catalogue.js` | des points pour les genres cochés et le format que Mediawan cherche |
+| `prime-sagas.js` | des points pour les sagas : livres d'une série de plusieurs tomes, webtoons très longs |
+| `potentiel-international.js` | des points pour les livres traduits et les webtoons publiés à l'étranger |
+| `bonus-genre.js` | des points pour un genre précis |
 | `parution-recente.js` | masque les histoires publiées avant une année donnée |
 | `base-de-fans.js` | des points aux histoires dont la communauté est déjà large |
+
+Un réglage peut aussi être une liste de choix : `type: "chips"` (voir `adequation-catalogue.js`).
 
 ### Ce qu'on sait d'une histoire (`story`)
 
@@ -99,9 +104,41 @@ Trois exemples sont fournis, éteints par défaut :
 | `s.wikiViews`, `s.wikiMomentum`, `s.wikiAgeMonths` | Wikipedia : vues le mois dernier, hausse, âge de la page (vide = pas de page) |
 | `accel`, `unaware`, `spreading` | les trois notes du radar, entre 0 et 1 |
 | `baseScore`, `status` | le score avant extensions, le statut |
+| `x.wdAdaptations` | films, séries ou animes tirés de l'histoire selon Wikidata |
+| `x.wdSeries`, `x.wdSeriesParts` | la série dont le livre fait partie, et son nombre de tomes |
+| `x.muLicensedEn`, `x.muEnPublishers`, `x.muForeignPublishers` | webtoons : licence en anglais, éditeurs étrangers (MangaUpdates) |
+| `x.muChapters`, `x.muCompleted` | webtoons : nombre de chapitres, série terminée |
+| `x.olLanguages`, `x.olEditions` | livres : langues et nombre d'éditions (Open Library) |
+| `x.press` | articles de la presse professionnelle qui citent l'histoire avec des mots de contrat |
+| `history` | statut et score à chaque collecte archivée |
 
 Pour une donnée qui n'existe pas encore (par exemple les vues YouTube), il faut l'ajouter à
 l'export : voir « Ajouter une donnée ».
+
+## Le suivi de l'équipe
+
+La page **Suivi** est un tableau en cinq colonnes : Repérée, Lue, Droits vérifiés, Proposée,
+Écartée. Une histoire y entre avec le bouton **Suivre** de sa fiche. Dans la fiche, on règle son
+étape, l'état de ses droits (inconnus, libres, en discussion, déjà optionnés), une note, et la
+raison si on l'écarte. On peut aussi glisser les cartes d'une colonne à l'autre. Une carte signale
+quand le statut du radar a changé depuis la dernière mise à jour.
+
+Le suivi est enregistré par le serveur dans `data/team/suivi.json`, sur l'ordinateur qui le fait
+tourner (sans serveur : dans le navigateur). Ce fichier n'est **pas** envoyé sur GitHub : les notes
+sur les droits restent privées. Pour partager : **Exporter** sur la page Suivi, puis **Importer**
+chez un collègue (pour chaque histoire, la mise à jour la plus récente est gardée).
+
+La liste peut être exportée en tableur (bouton **Exporter en tableur**, s'ouvre dans Excel).
+
+## Les données de droits et de potentiel
+
+`scripts/run_enrich.py` (lancé après chaque collecte) complète chaque histoire avec des sources
+publiques, sans clé : Wikidata (adaptations existantes ou annoncées, séries de livres),
+MangaUpdates (licences étrangères, chapitres des webtoons), Open Library (langues de traduction),
+et les flux RSS de Deadline, Variety, The Hollywood Reporter et Anime News Network. Ces flux ne
+gardent que les derniers articles : ils sont archivés à chaque collecte
+(`data/raw/press_headlines.csv`), et la base d'annonces grandit au fil des semaines. Une adaptation
+trouvée sur Wikidata fait passer l'histoire en « Déjà adaptée ».
 
 ## Ajouter un réglage au cœur du radar
 

@@ -216,14 +216,20 @@ def score(df: pd.DataFrame) -> pd.DataFrame:
     live_action = pd.Series([is_screen_adaptation(d, t, f) for d, t, f
                              in zip(desc, titles, df["format"])], index=df.index)
     wiki_adapted = df["wiki_adapted"].fillna(False).astype(bool)
-    adapted = df["adaptation"].notna() | wiki_adapted | live_action
+    # Wikidata: a film / series / anime "based on" the story exists or is announced (enrich.py)
+    wd_adapted = (df["wd_adapted"].astype("boolean").fillna(False).astype(bool)
+                  if "wd_adapted" in df else pd.Series(False, index=df.index))
+    adapted = df["adaptation"].notna() | wiki_adapted | live_action | wd_adapted
     df["status"] = np.select(
         [adapted, (df["accel"] >= ACT_NOW) & (df["unaware"] >= 0.5), df["accel"] >= PREPARE],
         ["Already adapted", "Act now", "Prepare"], default="Watch")
+    wd_text = (df["wd_adaptations"].fillna("Adaptation listed on Wikidata")
+               if "wd_adaptations" in df else pd.Series("Adaptation listed on Wikidata", index=df.index))
     df["adaptation"] = np.where(
         df["adaptation"].notna(), df["adaptation"],
         np.where(live_action, "TV series or film (Wikipedia)",
-                 np.where(wiki_adapted, "Adaptation listed on Wikipedia", None)))
+                 np.where(wiki_adapted, "Adaptation listed on Wikipedia",
+                          np.where(wd_adapted, "Wikidata: " + wd_text, None))))
 
     # plain-language signals
     def fan_signal(r):

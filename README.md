@@ -51,8 +51,11 @@ by a small Python server (`server.py`, standard library only). In French, for th
   acceleration against mainstream awareness.
 - **Liste**: every story with its cover, status, score and reason, filterable by keyword, format,
   status and genre, as cards or as a table.
-- **Story page** (opens on the side): what to do, why, where the score comes from, the community
-  curve, the Wikipedia curve, links to check the rights.
+- **Story page** (opens on the side): what to do, why, where the score comes from, **rights and
+  deals** found in our sources, **potential** (series, translations, foreign licences), the
+  community and Wikipedia curves, the story's history, links to check the rights.
+- **Suivi**: the team's board (spotted, read, rights checked, proposed, dropped), with the rights
+  status and notes of each story; exportable to share. The list exports to a spreadsheet.
 - **Tests**: the backtest on four past adaptations and the false-alarm test.
 - **Méthode**: the three questions, the formula and the status rules with the current values,
   the sources and the limits.
@@ -64,7 +67,11 @@ by a small Python server (`server.py`, standard library only). In French, for th
 The browser recomputes the scores itself, so every setting changes the result at once. With the
 reference settings it gives exactly the Python results (same scores and statuses for the 105
 stories). Live sources: **AniList** (webtoon fans), **Open Library** (book readers),
-**Wikipedia** (mainstream gauge). Scoring rules: `docs/04_method.md`, section 4b.
+**Wikipedia** (mainstream gauge). Rights and potential (`scripts/run_enrich.py`): **Wikidata**
+(existing or announced adaptations, book series), **MangaUpdates** (foreign licences, chapters),
+**Open Library** editions (translations), and the RSS feeds of **Deadline, Variety, The Hollywood
+Reporter, Anime News Network**, archived at each collection. Scoring rules: `docs/04_method.md`,
+section 4b; enrichment: section 8.
 
 The first prototype in Streamlit (`app/streamlit_app.py`) is kept for reference.
 
@@ -104,6 +111,7 @@ src/radar/
   indicators.py            momentum, alerts (backtest)
   config.py                paths and API keys (read from .env)
 scripts/run_watchlist.py   builds this week's watchlist from live public data (+ web/data/radar.json)
+scripts/run_enrich.py      rights, series, translations, trade press (src/radar/enrich.py)
 scripts/export_web_data.py writes web/data/radar.json, the data of the interface
 scripts/run_poc.py         collects data and runs the backtest
 scripts/run_control_test.py  false-alarm test on stories never adapted

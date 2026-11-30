@@ -29,6 +29,7 @@ from radar.config import PROCESSED, RAW  # noqa: E402
 from radar.sources import anilist, openlibrary  # noqa: E402
 from radar.watchlist import (resolve_wikipedia, wikipedia_views, wikipedia_metrics,  # noqa: E402
                              score, clean_books, revalidate)
+from radar.enrich import merge_enrichment  # noqa: E402
 
 KEEP = ["story_id", "format", "title", "author", "year", "genres", "status", "score",
         "accel", "unaware", "spreading", "fan_signal", "mainstream", "adaptation", "why",
@@ -107,7 +108,7 @@ def build() -> pd.DataFrame:
     stories["wiki_adapted"] = stories["wiki_adapted"].fillna(False).astype(bool)
 
     print("4/4 Scoring", flush=True)
-    stories = clean_books(revalidate(stories))
+    stories = merge_enrichment(clean_books(revalidate(stories)))
     # drop Wikipedia curves of pages that no longer match, and of removed stories
     matched = set(stories.loc[stories["wiki_article"].notna(), "story_id"])
     history = history[(history["kind"] != "wikipedia_views") | history["story_id"].isin(matched)]
@@ -149,6 +150,9 @@ def build() -> pd.DataFrame:
 if __name__ == "__main__":
     if "--offline" not in sys.argv:
         collect()
+        # rights, series, translations, trade press (Wikidata, MangaUpdates, Open Library, RSS)
+        import runpy
+        runpy.run_path(str(Path(__file__).with_name("run_enrich.py")), run_name="__main__")
     build()
     # the web interface (server.py) reads web/data/radar.json: rebuild it from the new files
     import runpy

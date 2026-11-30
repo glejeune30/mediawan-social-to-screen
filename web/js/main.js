@@ -5,12 +5,13 @@ import { icon, fmtDate, toast, hideTip } from "./ui.js";
 import { openStory, closeStory } from "./views/drawer.js";
 import * as radar from "./views/radar.js";
 import * as liste from "./views/list.js";
+import * as suivi from "./views/suivi.js";
 import * as tests from "./views/tests.js";
 import * as methode from "./views/method.js";
 import * as reglages from "./views/settings.js";
 
 // To add a page: write views/<name>.js with render(el, store, ctx), import it, add it here and in NAV.
-const VIEWS = { radar, liste, tests, methode, reglages };
+const VIEWS = { radar, liste, suivi, tests, methode, reglages };
 
 async function loadData() {
   const res = await fetch("data/radar.json", { cache: "no-store" });
@@ -22,6 +23,7 @@ function route() { return (location.hash.replace(/^#\/?/, "").split("?")[0]) || 
 
 async function boot() {
   const store = createStore(await loadData());
+  await store.loadSuivi();
   window.__radar = store; // handy in the browser console
   const ctx = { openStory: (id) => openStory(store, id), navigate: (r) => { location.hash = `#/${r}`; } };
   const viewEl = document.getElementById("view");
@@ -47,6 +49,7 @@ async function boot() {
     if (!current) return;
     if (what === "settings" && current.id === "reglages") { current.api?.update?.(); return; }
     if (what === "filters" && current.id !== "liste") return;
+    if (what === "suivi" && current.id !== "suivi" && current.id !== "liste") return;
     current = { id: current.id, api: VIEWS[current.id].render(viewEl, store, ctx) || null };
     if (what === "data") snap();
   });
