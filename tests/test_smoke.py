@@ -63,6 +63,24 @@ def test_watchlist_status_rules():
     assert out["score"].between(0, 100).all()
 
 
+def test_bench_double_confirmation_needs_two_sources():
+    """The bench's 'double' rule fires only when two sources light up within 3 months, while the
+    mainstream still ignores the story; 'community' fires on one source."""
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import run_bench
+    n = 8
+    df = pd.DataFrame({"date": pd.date_range("2020-01-01", periods=n, freq="MS"),
+                       "al_alert": [False] * n, "gt_alert": [False] * n, "wiki_rising": [False] * n,
+                       "gt_slow": [False] * n, "al_slow": [False] * n, "unaware": [True] * n})
+    df.loc[2, "al_alert"] = True              # fans accelerate in March
+    df.loc[4, "wiki_rising"] = True           # a Wikipedia page appears in May (within 3 months)
+    rules = run_bench.apply_rules(df)
+    assert rules["community"].tolist().index(True) == 2
+    assert rules["double"].tolist().index(True) == 4
+    df["unaware"] = False                     # the mainstream already knows it: no alert at all
+    assert not run_bench.apply_rules(df)["double"].any()
+
+
 def test_web_server_serves_interface():
     """server.py serves the interface (JS as JavaScript, or browsers refuse the modules) and its data."""
     import json

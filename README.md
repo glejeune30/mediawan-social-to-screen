@@ -27,6 +27,11 @@ each one a weekly emergence score and a status: **Watch**, **Prepare** or **Act 
   "controls" had in fact been optioned (The Midnight Library; Netflix's Twisted series deal,
   flagged about three years earlier). Acceleration alone is a first filter, not a decision
   (`docs/04_method.md`, section 6).
+- **Test bench (30 Nov)** on 19 adapted stories and 21 never-adapted ones, with AniList fan
+  history, Google searches and Wikipedia (`scripts/run_bench.py`): the buzz flags **16 of 19**
+  adaptations a median of **25 months** before the deal, but fires for 17 of 21 never-adapted hits
+  too; no rule beats chance at telling which story will be bought. The radar surfaces candidates
+  early; the choice rests on rights and fit (`docs/04_method.md`, section 7).
 - On the Grill 1 deck, speaker script and Q&A prep (`presentation/`).
 - **Story Radar interface** (`web/`), running on live public data without API keys.
 
@@ -102,13 +107,16 @@ scripts/run_watchlist.py   builds this week's watchlist from live public data (+
 scripts/export_web_data.py writes web/data/radar.json, the data of the interface
 scripts/run_poc.py         collects data and runs the backtest
 scripts/run_control_test.py  false-alarm test on stories never adapted
+scripts/run_bench.py       test bench: every rule replayed on 19 adapted and 21 never-adapted stories
 server.py                  serves the interface on http://localhost:8600, runs the data refresh
 web/                       Story Radar interface (HTML, CSS, JS); how to extend it: web/README.md
   js/extensions/           one idea per file, switched on in the settings
 app/streamlit_app.py       first prototype, in Streamlit (kept for reference)
 .streamlit/config.toml     its theme
 data/
-  seeds/backtest_titles.csv   adapted titles, deal dates and source links
+  seeds/backtest_titles.csv   adapted titles, deal dates and source links (first backtest)
+  seeds/bench_adapted.csv     19 adapted titles of the test bench, with deal dates and sources
+  history/                    one file per live collection, kept to test the live signals later
   raw/                        collected data (backtest series, watchlist signals and history)
   processed/                  watchlist, backtest results and series used by the app and the deck
 tests/test_smoke.py        indicator tests + headless run of the app

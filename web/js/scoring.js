@@ -72,8 +72,10 @@ export function scoreAll(stories, s) {
       spread: (s.wSpread / wSum) * r.spreading,
     };
     r.baseScore = Math.round(100 * (r.parts.accel + r.parts.unaware + r.parts.spread));
+    const top = r.accel >= s.actNowPct / 100 && r.unknown;
+    r.waiting = !r.adapted && top && s.actNowNeedsSpread && !r.spreading;   // needs a 2nd source
     if (r.adapted) r.status = "Already adapted";
-    else if (r.accel >= s.actNowPct / 100 && r.unknown && (!s.actNowNeedsSpread || r.spreading)) r.status = "Act now";
+    else if (top && (!s.actNowNeedsSpread || r.spreading)) r.status = "Act now";
     else if (r.accel >= s.preparePct / 100) r.status = "Prepare";
     else r.status = "Watch";
     // extensions add (or remove) points; the status above does not change
@@ -111,6 +113,7 @@ function reasons(r) {
       : m >= 999 ? ", page créée récemment" : "";
     out.push(`Wikipedia : ${k(v)} vues le mois dernier${trend}`);
   }
+  if (r.waiting) out.push("Accélère fort, mais sa page Wikipedia ne confirme pas encore (réglage « double confirmation ») : à préparer en attendant");
   if (r.adapted) out.push(`Déjà adaptée : ${r.adaptation || "adaptation listée"}`);
   else if (r.format === "Webtoon") out.push("Aucun anime listé sur AniList : vérifier les droits en prises de vues réelles");
   else out.push("Aucune adaptation listée sur Wikipedia : vérifier les droits auprès de l'éditeur");

@@ -227,6 +227,14 @@ tr.clickable:hover td { background: #FBFAFD; }
 .v-false { color: var(--coral); }
 .v-none { color: var(--muted); }
 .v-found { color: var(--plum); }
+table.bench td.num { font-size: 16px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+tr.row-adopted td { background: #FFF6F5; }
+tr.row-chance td { background: #FBFAFD; border-top: 2px dashed var(--line); }
+.callout.lesson { margin-bottom: 20px; font-size: 14.5px; line-height: 1.6; border-left: 4px solid var(--coral); }
+.section-title { font-family: var(--serif); font-size: 22px; margin: 34px 0 14px; }
+tr.row-adopted td:first-child { box-shadow: inset 4px 0 0 var(--coral); }
+.two-tables { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 18px; }
+.two-tables h3 { margin: 0 0 8px; }
 .callout { background: var(--lilac); border-radius: var(--radius-sm); padding: 14px 16px; }
 .callout b { color: var(--ink); }
 

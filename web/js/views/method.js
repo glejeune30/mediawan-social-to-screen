@@ -38,7 +38,7 @@ export function render(el, store) {
       activeExtensions(s).some((e) => e.points) ? ` <span class="formula-ext">+ points des extensions : ${activeExtensions(s).filter((e) => e.points).map((e) => esc(e.label)).join(", ")}</span>` : ""}</div>
     <div class="table-wrap" style="box-shadow:none;border:1px solid var(--line)"><table><tbody>
       <tr><td>${pill("Already adapted")}</td><td>Un anime est listé sur AniList, ou Wikipedia signale une adaptation (série, film).</td></tr>
-      <tr><td>${pill("Act now")}</td><td>Dans les <b>${100 - s.actNowPct} %</b> qui accélèrent le plus dans leur format, et le grand public l'ignore encore${s.actNowNeedsSpread ? ", et l'histoire se propage" : ""}.</td></tr>
+      <tr><td>${pill("Act now")}</td><td>Dans les <b>${100 - s.actNowPct} %</b> qui accélèrent le plus dans leur format, et le grand public l'ignore encore${s.actNowNeedsSpread ? ", <b>et sa page Wikipedia confirme</b> (nouvelle ou en hausse)" : ""}.</td></tr>
       <tr><td>${pill("Prepare")}</td><td>Dans les <b>${100 - s.preparePct} %</b> qui accélèrent le plus.</td></tr>
       <tr><td>${pill("Watch")}</td><td>Toutes les autres histoires suivies.</td></tr>
     </tbody></table></div>

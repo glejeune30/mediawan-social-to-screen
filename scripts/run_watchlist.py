@@ -12,6 +12,8 @@ Outputs (data/processed):
   watchlist.csv                   one line per story: signals, score, status, reasons
   watchlist_series.csv            time series for the story pages of the app
   watchlist_meta.json             snapshot date and counts
+History (data/history):
+  watchlist_<date>.csv            the signals and statuses of each collection, kept
 """
 from __future__ import annotations
 
@@ -34,6 +36,12 @@ KEEP = ["story_id", "format", "title", "author", "year", "genres", "status", "sc
         "wiki_momentum",
         "wiki_page_age_months", "fans_now", "growth_90d", "trending", "readers",
         "want_to_read", "last_24h", "previous_days_avg", "trending_z", "publication_status"]
+# one small file per collection in data/history/
+HISTORY = Path(__file__).resolve().parents[1] / "data" / "history"
+ARCHIVE = ["story_id", "format", "title", "status", "score", "accel", "unaware", "spreading",
+           "fans_now", "growth_90d", "trending", "readers", "want_to_read", "last_24h",
+           "previous_days_avg", "wiki_article", "wiki_views_month", "wiki_momentum",
+           "wiki_page_age_months"]
 
 
 def collect(n_webtoons: int = 60, books_per_genre: int = 40):
@@ -107,6 +115,11 @@ def build() -> pd.DataFrame:
     wl = score(stories)
     wl = wl[[c for c in KEEP if c in wl.columns]]
     wl.to_csv(PROCESSED / "watchlist.csv", index=False)
+    # keep every collection: in a few weeks we can check that an alert holds week after week,
+    # and test the live signals (Open Library has no history of its own)
+    HISTORY.mkdir(parents=True, exist_ok=True)
+    wl[[c for c in ARCHIVE if c in wl.columns]].assign(snapshot=raw_meta["snapshot"]).to_csv(
+        HISTORY / f"watchlist_{raw_meta['snapshot']}.csv", index=False)
 
     books = stories[stories["format"] == "Book"]
     extra = []

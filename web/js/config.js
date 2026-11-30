@@ -67,13 +67,13 @@ export const SETTINGS_SCHEMA = [
               [10000, "10 000 vues / mois"], [30000, "30 000 vues / mois"]],
     help: "Sur Wikipedia en anglais. Pas de page = inconnue du grand public." },
   { group: "Seuils des statuts", key: "actNowNeedsSpread", type: "toggle",
-    label: "Exiger aussi la diffusion pour « Agir maintenant »", help: "Moins d'alertes, mais plus solides." },
+    label: "Double confirmation pour « Agir maintenant »",
+    help: "La page Wikipedia doit aussi être nouvelle ou en hausse, sinon l'histoire reste en « Préparer ». Testé sur le banc : fait rater la plupart des adaptations, à garder éteint." },
 
   { group: "Diffusion", key: "spreadGrowthPct", type: "range", min: 0, max: 200, step: 5, unit: "%",
     label: "Hausse des vues Wikipedia", help: "Moyenne des 3 derniers mois comparée aux 6 mois d'avant." },
   { group: "Diffusion", key: "spreadPageAgeMonths", type: "range", min: 0, max: 36, step: 1, unit: " mois",
     label: "Ou page Wikipedia créée depuis moins de", help: "Une page récente = l'histoire commence à se faire connaître." },
-
   { group: "Périmètre", key: "showBooks", type: "toggle", label: "Livres (Open Library)" },
   { group: "Périmètre", key: "showWebtoons", type: "toggle", label: "Webtoons (AniList)" },
   { group: "Périmètre", key: "hideAdapted", type: "toggle", label: "Masquer les histoires déjà adaptées" },
@@ -94,9 +94,9 @@ export const PRESETS = [
     values: { wAccel: 50, wUnaware: 40, wSpread: 10, actNowPct: 85, unawareMaxViews: 3000,
               actNowNeedsSpread: false } },
   { id: "prudent", label: "Prudent", icon: "shield",
-    desc: "Moins d'alertes, plus sûres : il faut aussi que l'histoire se propage.",
+    desc: "Moins d'alertes : seulement les 5 % qui accélèrent le plus dans leur format.",
     values: { wAccel: 55, wUnaware: 20, wSpread: 25, actNowPct: 95, preparePct: 75,
-              actNowNeedsSpread: true } },
+              actNowNeedsSpread: false } },
 ];
 
 export const NAV = [

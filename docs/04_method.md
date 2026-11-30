@@ -5,7 +5,7 @@
 ```
 collect (APIs, weekly)  ->  match titles across sources  ->  monthly/weekly series per title
       ->  indicators (momentum, breadth, awareness gap)  ->  emergence score  ->  status
-      ->  watchlist (Streamlit app)            and          backtest against past deals
+      ->  watchlist (web interface, web/)      and          test bench against past deals
 ```
 
 ## 1. Which titles do we track?
@@ -109,6 +109,66 @@ story. It is a necessary first filter, not a decision rule. Consequences for the
 
 Sources of the checks: `data/seeds/control_checks.csv`. Per-title results:
 `data/processed/control_results.csv`.
+
+## 7. Test bench (30 Nov, `scripts/run_bench.py`)
+
+Goal: measure the radar on more than 4 cases before changing its rules, and test the
+improvements announced after On the Grill 1 (double confirmation, slow burners, launch effect).
+
+**Titles.**
+- **19 adapted stories** (7 webtoons, 12 books), first published 2014 or later, each with the
+  date the deal was announced and one trade-press source (`data/seeds/bench_adapted.csv`): the 4
+  of the first backtest, plus Sweet Home, Lore Olympus, Lookism, Viral Hit, The Beginning After
+  the End, A Court of Thorns and Roses, Six of Crows, The Seven Husbands of Evelyn Hugo, It Ends
+  with Us, Where the Crawdads Sing, Mexican Gothic, People We Meet on Vacation, The Housemaid,
+  Reminders of Him, Twisted Love.
+- **21 controls** never adapted: the 12 of the false-alarm test plus 9 more chosen by the same
+  rule (next most popular on AniList and Open Library), each checked in the trade press; 3
+  candidates turned out to be optioned and were left out (`data/seeds/control_checks.csv`).
+
+**Signals**, month by month, with only what was known at the time:
+AniList fans (AniList keeps a daily history: Solo Leveling had 132 fans in December 2018 and
+42,667 in January 2021), Google searches, the creation date and monthly views of the English
+Wikipedia page.
+
+**Rules, written before looking at the results:**
+
+| Rule | Adapted seen before the deal | Median lead | Controls that fire too | Precision |
+|---|---|---|---|---|
+| Google searches double, two months in a row (On the Grill 1) | **16 / 19** | **25 months** | 17 / 21 | 48 % |
+| Community accelerates (AniList +30 % in 3 months, or searches) and mainstream unaware (closest to the live radar) | 15 / 19 | 28 months | 19 / 21 | 44 % |
+| Double confirmation: two sources within 3 months, mainstream unaware | 3 / 19 | 36 months | 10 / 21 | 23 % |
+| Double confirmation + slow burners (12 months of growth) | 14 / 19 | 28 months | 20 / 21 | 41 % |
+| *Fire for everything (the bar to beat)* | *19 / 19* | | *21 / 21* | *47 %* |
+
+Also tested, not kept: ignoring the first 3, 6 or 12 months after publication (the "launch
+effect"). It loses adaptations faster than false alarms (6 months: 8 / 19 seen, 14 / 21 controls,
+precision 36 %): many books were bought within a year of their launch.
+
+**Reading.**
+1. The buzz finds the pool early: 16 of 19 adaptations were flagged, a median of about 2 years
+   before the deal.
+2. It cannot tell which popular story will be bought: every rule fires for most never-adapted
+   hits, and none beats the "fire for everything" precision. Acceleration measures popularity,
+   not adaptability.
+3. Double confirmation through Wikipedia makes things worse: for most adapted books the English
+   page appears after the deal (It Ends with Us: page in 2022, deal in 2019).
+4. So the live rules are left unchanged, and the radar is presented as what it is: **a tool to
+   surface candidates early**. The choice then rests on what buzz does not measure: rights still
+   free, genre and format fit with Mediawan's catalogue, reading. For Mediawan, a popular story
+   never adapted is not an error: it may be an opportunity.
+5. Exploratory, to re-test on a larger bench: community acceleration *and* an existing Wikipedia
+   page fired for only 5 titles, 4 of them adapted. Studios may buy what is starting to be
+   notable rather than what nobody knows yet.
+
+**What comes next.** Every new source (Reddit, YouTube, TMDB, Letterboxd) is added to the bench
+first and kept only if it beats this table. Each collection is now archived
+(`data/history/watchlist_<date>.csv`) so the live signals (Open Library has no history) can be
+tested in a few weeks. Not kept: an automatic press check with GDELT (it only searches the last
+few months and refused about half of the requests).
+
+Outputs: `data/processed/bench_results.csv`, `data/processed/bench_summary.json`, and the Tests
+page of the interface.
 
 ## Known limits
 

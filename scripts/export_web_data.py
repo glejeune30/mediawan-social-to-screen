@@ -18,7 +18,7 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from radar.config import RAW, PROCESSED  # noqa: E402
+from radar.config import RAW, PROCESSED, SEEDS  # noqa: E402
 from radar.watchlist import clean_books, revalidate, score  # noqa: E402
 
 OUT = ROOT / "web" / "data" / "radar.json"
@@ -38,6 +38,20 @@ def clean(v):
     if hasattr(v, "item"):          # numpy scalars
         return clean(v.item())
     return v
+
+
+def bench() -> dict | None:
+    """The test bench (scripts/run_bench.py): every rule replayed on adapted and control titles."""
+    res_path, sum_path = PROCESSED / "bench_results.csv", PROCESSED / "bench_summary.json"
+    if not (res_path.exists() and sum_path.exists()):
+        return None
+    res = pd.read_csv(res_path)
+    seeds = pd.read_csv(SEEDS / "bench_adapted.csv")[["title", "source_url", "announcement_event"]]
+    res = res.merge(seeds, on="title", how="left")
+    cols = ["title", "format", "role", "rule", "first_published", "deal", "alert_month",
+            "lead_months", "months_after_publication", "verdict", "announcement_event", "source_url"]
+    return {"summary": json.loads(sum_path.read_text(encoding="utf-8")),
+            "results": [{k: clean(v) for k, v in row.items()} for row in res[cols].to_dict("records")]}
 
 
 def main() -> None:
@@ -97,6 +111,7 @@ def main() -> None:
             "title", "format", "popularity", "radar_alert", "months_after_publication",
             "verdict", "deal", "source_url"]].to_dict("records")],
         "summary": json.loads((PROCESSED / "backtest_summary.json").read_text(encoding="utf-8")),
+        "bench": bench(),
     }
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")

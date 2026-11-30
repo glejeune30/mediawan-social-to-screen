@@ -1,0 +1,101 @@
+{
+  "rules": {
+    "otg1": "Google searches double (last 3 months vs the 6 before), two months in a row (the rule presented at On the Grill 1)",
+    "community": "The community accelerates (AniList fans or Google searches) while the mainstream ignores the story (closest to the live radar's 'Act now', which ranks stories against each other and cannot be replayed exactly)",
+    "double": "Double confirmation: two independent sources light up within 3 months (AniList fans, Google searches, a new or rising Wikipedia page) while the mainstream still ignores the story",
+    "double_slow": "Double confirmation, plus a path for slow burners: 12 months of steady growth while the mainstream ignores the story"
+  },
+  "parameters": {
+    "unaware_views": 6000,
+    "fan_growth_3_months": 0.3,
+    "fan_floor": 1000,
+    "window_months": 3,
+    "control_horizon_months": 46
+  },
+  "adapted_total": 19,
+  "controls_total": 21,
+  "base_rate": 0.47,
+  "live_rule": "community",
+  "by_rule": {
+    "otg1": {
+      "seen": 16,
+      "adapted": 19,
+      "median_lead_months": 25.35,
+      "false_alarms": 17,
+      "controls": 21,
+      "precision": 0.48,
+      "Book": {
+        "seen": 10,
+        "adapted": 12,
+        "false_alarms": 7,
+        "controls": 9
+      },
+      "Webtoon": {
+        "seen": 6,
+        "adapted": 7,
+        "false_alarms": 10,
+        "controls": 12
+      }
+    },
+    "community": {
+      "seen": 15,
+      "adapted": 19,
+      "median_lead_months": 28.2,
+      "false_alarms": 19,
+      "controls": 21,
+      "precision": 0.44,
+      "Book": {
+        "seen": 10,
+        "adapted": 12,
+        "false_alarms": 7,
+        "controls": 9
+      },
+      "Webtoon": {
+        "seen": 5,
+        "adapted": 7,
+        "false_alarms": 12,
+        "controls": 12
+      }
+    },
+    "double": {
+      "seen": 3,
+      "adapted": 19,
+      "median_lead_months": 36.2,
+      "false_alarms": 10,
+      "controls": 21,
+      "precision": 0.23,
+      "Book": {
+        "seen": 1,
+        "adapted": 12,
+        "false_alarms": 1,
+        "controls": 9
+      },
+      "Webtoon": {
+        "seen": 2,
+        "adapted": 7,
+        "false_alarms": 9,
+        "controls": 12
+      }
+    },
+    "double_slow": {
+      "seen": 14,
+      "adapted": 19,
+      "median_lead_months": 28.4,
+      "false_alarms": 20,
+      "controls": 21,
+      "precision": 0.41,
+      "Book": {
+        "seen": 8,
+        "adapted": 12,
+        "false_alarms": 8,
+        "controls": 9
+      },
+      "Webtoon": {
+        "seen": 6,
+        "adapted": 7,
+        "false_alarms": 12,
+        "controls": 12
+      }
+    }
+  }
+}

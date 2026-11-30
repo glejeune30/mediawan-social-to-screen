@@ -1,4 +1,5 @@
-// View: the two tests (backtest on past adaptations, false alarms on never-adapted stories).
+// View: the tests. 1) the test bench (scripts/run_bench.py): every rule replayed month by month on
+// 19 adapted stories and 21 never-adapted ones; 2) the first tests shown at On the Grill 1.
 import { timeline } from "../charts.js";
 import { esc, fmtMonths, fmtDate, icon, nf } from "../ui.js";
 import { median } from "./common.js";
@@ -23,30 +24,80 @@ const VERDICTS = {
   "Adapted after all: missed": ["Achetée en fait : pas d'alerte", "v-found"],
 };
 
-export function render(el, store) {
-  const d = store.state.data;
-  const bt = d.backtest;
-  const flagged = bt.filter((r) => r.lead_months !== null && r.lead_months !== undefined);
-  const leads = flagged.map((r) => r.lead_months);
-  const s = d.summary || {};
-  el.innerHTML = `
-  <div class="page-head fade-in"><div>
-    <div class="eyebrow">Est-ce que ça marche ?</div>
-    <h1>Les tests</h1>
-    <p class="lead">Une règle fixée à l'avance, appliquée à de vraies adaptations, puis à des histoires
-    populaires jamais adaptées pour compter les fausses alertes.</p>
-  </div></div>
+// The rules replayed by the test bench, in plain words.
+const RULES = {
+  otg1: ["Recherches Google", "Les recherches doublent (3 derniers mois contre les 6 d'avant), deux mois de suite. La règle de l'On the Grill 1."],
+  community: ["Communauté, grand public absent", "Les fans AniList ou les recherches Google accélèrent, et le grand public l'ignore encore. Le plus proche du radar en ligne."],
+  double: ["Double confirmation", "Deux sources s'allument dans les mêmes 3 mois (fans AniList, recherches Google, page Wikipedia nouvelle ou en hausse), et le grand public l'ignore encore."],
+  double_slow: ["Double confirmation + succès lents", "La double confirmation, plus un chemin pour les histoires qui montent lentement (12 mois de hausse)."],
+};
 
-  <div class="kpis fade-in">
-    <div class="kpi hot"><div class="v">${flagged.length}/${bt.length}</div><div class="l">Adaptations repérées</div><div class="s">avant l'annonce du contrat</div></div>
-    <div class="kpi"><div class="v">${leads.length ? fmtMonths(median(leads)) : "—"} mois</div><div class="l">D'avance (médiane)</div><div class="s">de ${leads.length ? fmtMonths(Math.min(...leads)) : "—"} à ${leads.length ? fmtMonths(Math.max(...leads)) : "—"} mois</div></div>
-    <div class="kpi"><div class="v" style="color:var(--coral)">${s.controls_flagged ?? "—"}/${s.controls_total ?? "—"}</div><div class="l">Fausses alertes</div><div class="s">histoires jamais adaptées qui ont sonné</div></div>
-    <div class="kpi"><div class="v">${s.precision !== undefined ? Math.round(s.precision * 100) + " %" : "—"}</div><div class="l">Précision</div><div class="s">alertes suivies d'un contrat</div></div>
-  </div>
+const pct = (v) => (v === null || v === undefined ? "—" : `${Math.round(v * 100)} %`);
+
+function benchSection(b) {
+  const s = b.summary;
+  const rows = Object.entries(s.by_rule).map(([id, r]) => {
+    const [name, desc] = RULES[id] || [id, s.rules[id]];
+    return `<tr class="${id === s.live_rule ? "row-adopted" : ""}">
+      <td><b>${esc(name)}</b>${id === s.live_rule ? ` <span class="pill pill-sm" style="--pill:var(--coral);--pill-text:#fff">radar en ligne</span>` : ""}
+        <div class="muted" style="font-size:12.5px">${esc(desc)}</div></td>
+      <td class="num">${r.seen}/${r.adapted}</td>
+      <td class="num">${r.median_lead_months !== null ? `${fmtMonths(r.median_lead_months)} mois` : "—"}</td>
+      <td class="num" style="color:var(--coral)">${r.false_alarms}/${r.controls}</td>
+      <td class="num"><b>${pct(r.precision)}</b></td></tr>`;
+  }).join("");
+  const chance = `<tr class="row-chance"><td><b>Sonner pour tout le monde</b>
+      <div class="muted" style="font-size:12.5px">La barre à battre : une règle qui sonnerait pour chaque histoire.</div></td>
+    <td class="num">${s.adapted_total}/${s.adapted_total}</td><td class="num">—</td>
+    <td class="num" style="color:var(--coral)">${s.controls_total}/${s.controls_total}</td><td class="num"><b>${pct(s.base_rate)}</b></td></tr>`;
+
+  const by = (rule, role) => b.results.filter((r) => r.rule === rule && r.role === role);
+  const cell = (r) => !r.alert_month ? `<span class="muted">pas d'alerte</span>`
+    : r.role === "adapted" ? `<b style="color:var(--plum)">${fmtMonths(r.lead_months)} mois avant</b>`
+      : `<span style="color:var(--coral);font-weight:700">alerte</span>`;
+  const table = (role) => by("otg1", role).map((r) => {
+    const live = by(s.live_rule, role).find((x) => x.title === r.title);
+    return `<tr><td><b>${esc(r.title)}</b>${r.role === "adapted" && r.source_url
+      ? ` <a href="${esc(r.source_url)}" target="_blank" rel="noopener" title="${esc(r.announcement_event || "")}">${icon("external", 13)}</a>` : ""}</td>
+      <td>${r.format === "Book" ? "Livre" : "Webtoon"}</td>
+      <td class="nowrap">${esc(fmtDate(r.role === "adapted" ? r.deal : r.first_published, { month: "short", year: "numeric" }))}</td>
+      <td class="nowrap">${cell(r)}</td><td class="nowrap">${live ? cell(live) : "—"}</td></tr>`;
+  }).join("");
+
+  return `
+  <section class="card fade-in">
+    <div class="card-head"><h2>Le banc de test : ${s.adapted_total} adaptations, ${s.controls_total} témoins jamais adaptés</h2>
+      <span class="hint">Chaque règle est rejouée mois par mois, avec seulement ce qu'on savait à l'époque.</span></div>
+    <div class="table-wrap" style="box-shadow:none;border:1px solid var(--line)"><table class="bench">
+      <thead><tr><th>Règle</th><th>Adaptations vues avant le contrat</th><th>Avance médiane</th><th>Témoins qui sonnent aussi</th><th>Précision</th></tr></thead>
+      <tbody>${rows}${chance}</tbody></table></div>
+    <p class="muted" style="font-size:13px;margin:12px 0 0">Précision = part des alertes suivies d'un vrai contrat.
+      Signaux : fans AniList (historique quotidien), recherches Google, création et vues de la page Wikipedia.
+      Chaque date de contrat vient de la presse spécialisée (lien sur le titre).</p>
+  </section>
 
   <section class="card fade-in">
-    <div class="card-head"><h2>Test 1 : le radar aurait-il vu venir ces adaptations ?</h2>
-      <span class="hint">Règle : les recherches Google sur 3 mois au moins doublées par rapport aux 6 mois d'avant, deux mois de suite.</span></div>
+    <div class="card-head"><h2>Histoire par histoire</h2>
+      <span class="hint">Recherches Google contre la règle la plus proche du radar en ligne.</span></div>
+    <div class="two-tables">
+      <div><h3>Adaptées (date du contrat)</h3><div class="table-wrap" style="box-shadow:none;border:1px solid var(--line)"><table>
+        <thead><tr><th>Histoire</th><th>Format</th><th>Contrat</th><th>Recherches</th><th>Radar en ligne</th></tr></thead>
+        <tbody>${table("adapted")}</tbody></table></div></div>
+      <div><h3>Jamais adaptées (date de parution)</h3><div class="table-wrap" style="box-shadow:none;border:1px solid var(--line)"><table>
+        <thead><tr><th>Histoire</th><th>Format</th><th>Parution</th><th>Recherches</th><th>Radar en ligne</th></tr></thead>
+        <tbody>${table("control")}</tbody></table></div></div>
+    </div>
+  </section>`;
+}
+
+function firstTests(d) {
+  const bt = d.backtest;
+  const s = d.summary || {};
+  return `
+  <h2 class="section-title fade-in">Les premiers tests, présentés à l'On the Grill 1</h2>
+  <section class="card fade-in">
+    <div class="card-head"><h2>Quatre adaptations, la règle des recherches Google</h2>
+      <span class="hint">Les recherches sur 3 mois au moins doublées par rapport aux 6 mois d'avant, deux mois de suite.</span></div>
     ${timeline(bt)}
     <div class="legend" style="justify-content:flex-start">
       <span><i style="background:var(--coral)"></i>Alerte du radar</span>
@@ -54,14 +105,11 @@ export function render(el, store) {
       <span><i style="background:var(--ink)"></i>Contrat d'adaptation annoncé</span>
     </div>
   </section>
-
   <section class="card fade-in">
-    <div class="card-head"><h2>Test 2 : sonne-t-il aussi pour rien ?</h2>
+    <div class="card-head"><h2>Le test des fausses alertes</h2>
       <span class="hint">16 histoires populaires sans adaptation connue, choisies avant de regarder leurs courbes.</span></div>
-    <div class="callout" style="margin-bottom:16px"><b>Ce qu'on en retient :</b> la hausse des recherches repère
-      les succès, mais elle sonne pour presque toutes les histoires populaires. C'est un premier filtre, pas une
-      décision : d'où le score à trois questions et la vérification des droits à la main. Bonus : ${s.controls_found_adapted ?? 4}
-      « témoins » avaient en fait été achetés, dont la série Twisted, repérée environ trois ans avant le contrat Netflix.</div>
+    <div class="callout" style="margin-bottom:16px">${s.controls_found_adapted ?? 4} « témoins » avaient en fait été achetés,
+      dont la série Twisted, repérée environ trois ans avant le contrat Netflix : ils sont passés dans les adaptations du banc.</div>
     <div class="table-wrap" style="box-shadow:none;border:1px solid var(--line)"><table>
       <thead><tr><th>Histoire</th><th>Format</th><th>Popularité</th><th>Alerte</th><th>Verdict</th><th>Contrat trouvé</th></tr></thead>
       <tbody>${d.controls.map((r) => {
@@ -73,4 +121,39 @@ export function render(el, store) {
           <td>${r.deal ? `${esc(r.deal)} ${r.source_url ? `<a href="${esc(r.source_url)}" target="_blank" rel="noopener">${icon("external", 14)}</a>` : ""}` : ""}</td></tr>`;
       }).join("")}</tbody></table></div>
   </section>`;
+}
+
+export function render(el, store) {
+  const d = store.state.data;
+  const b = d.bench;
+  const g = b?.summary.by_rule.otg1;
+  const leads = b ? b.results.filter((r) => r.rule === "otg1" && r.role === "adapted" && r.lead_months !== null)
+    .map((r) => r.lead_months) : [];
+  el.innerHTML = `
+  <div class="page-head fade-in"><div>
+    <div class="eyebrow">Est-ce que ça marche ?</div>
+    <h1>Les tests</h1>
+    <p class="lead">Des règles fixées à l'avance, rejouées sur de vraies adaptations, puis sur des histoires
+    populaires jamais adaptées pour compter les fausses alertes.</p>
+  </div></div>
+
+  ${b ? `
+  <div class="kpis fade-in">
+    <div class="kpi hot"><div class="v">${g.seen}/${g.adapted}</div><div class="l">Adaptations repérées</div><div class="s">avant l'annonce du contrat</div></div>
+    <div class="kpi"><div class="v">${fmtMonths(g.median_lead_months)} mois</div><div class="l">D'avance (médiane)</div><div class="s">de ${fmtMonths(Math.min(...leads))} à ${fmtMonths(Math.max(...leads))} mois</div></div>
+    <div class="kpi"><div class="v" style="color:var(--coral)">${g.false_alarms}/${g.controls}</div><div class="l">Témoins qui sonnent aussi</div><div class="s">populaires, jamais adaptés</div></div>
+    <div class="kpi"><div class="v">${pct(g.precision)}</div><div class="l">Précision</div><div class="s">hasard : ${pct(b.summary.base_rate)}</div></div>
+  </div>
+
+  <div class="callout lesson fade-in"><b>Ce que le banc nous apprend.</b> Le buzz trouve le vivier tôt : ${g.seen} adaptations
+    sur ${g.adapted} y étaient, environ ${Math.round(g.median_lead_months / 12)} ans avant le contrat. Mais il ne dit pas laquelle
+    sera achetée : il sonne aussi pour presque toutes les histoires populaires jamais adaptées, et aucune règle testée ne fait
+    mieux que le hasard. La double confirmation par Wikipedia fait même rater la plupart des adaptations : la page arrive
+    souvent après le contrat. Le radar sert donc à <b>repérer tôt les candidates</b> ; le choix se fait ensuite sur des
+    critères que le buzz ne mesure pas : droits encore libres, genre et format adaptés au catalogue de Mediawan, lecture.
+    Et pour Mediawan, une histoire populaire jamais adaptée n'est pas une erreur : c'est peut-être une opportunité.</div>
+
+  ${benchSection(b)}` : ""}
+
+  ${firstTests(d)}`;
 }
