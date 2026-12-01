@@ -93,11 +93,15 @@ section 4b; enrichment: section 8.
 
 The first prototype in Streamlit (`app/streamlit_app.py`) is kept for reference.
 
-**To send it by email** (no Python needed on the other side; first prototype's look):
-- `exports/story_radar.html`: the whole interface in one file (5 MB), interactive (filters, radar
-  map, watchlist with reasons, backtest, false alarms). Opens in any browser.
-- `exports/story_radar_screenshots.pdf`: 4 screenshots (1 MB), for mail systems that block HTML.
-- Rebuild them with `python scripts/export_static.py` and `python scripts/export_screenshots_pdf.py`.
+**To send it by email** (no Python needed on the other side):
+- `python scripts/export_web_standalone.py` builds `exports/story_radar_interface.html`: today's
+  interface in one file (about 1.3 MB) that opens with a double click, data included. It holds the
+  Mediawan logo and the synopses, so it is for the team and stays off GitHub.
+- `python scripts/build_recap.py` builds the team's recap in French
+  (`exports/Story_Radar_recap_equipe.pdf`), with the latest numbers; also off GitHub.
+- First prototype's look, in English: `exports/story_radar.html` (5 MB) and
+  `exports/story_radar_screenshots.pdf`, rebuilt with `python scripts/export_static.py` and
+  `python scripts/export_screenshots_pdf.py`.
 
 ## Repository map
 
@@ -139,6 +143,8 @@ scripts/run_control_test.py  false-alarm test on stories never adapted
 scripts/run_bench.py       test bench: every rule replayed on 19 adapted and 21 never-adapted stories
 scripts/run_bench_large.py large test bench: ~480 manga, webtoons and manhua chosen by a fixed rule,
                            eight rules fixed in advance and replayed on AniList's history
+scripts/export_web_standalone.py  the interface as one HTML file to send to the team
+scripts/build_recap.py     the team's recap (French PDF) with the latest numbers
 server.py                  serves the interface on http://localhost:8600, runs the data refresh
 web/                       Story Radar interface (HTML, CSS, JS); how to extend it: web/README.md
   js/extensions/           one idea per file, switched on in the settings

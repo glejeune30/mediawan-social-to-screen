@@ -11,10 +11,16 @@ le prototype Streamlit (`app/streamlit_app.py`, gardé pour mémoire).
 
 Le serveur (`server.py`) n'utilise que la bibliothèque standard de Python. Il sert les fichiers de
 `web/` et fait tourner la collecte quand on clique sur « Rafraîchir les données » (environ
-10 minutes : AniList, Open Library, Wikipedia, puis recalcul de `web/data/radar.json`).
+25 minutes : AniList, Open Library, Wikipedia, enrichissement, puis recalcul de `web/data/radar.json`).
 
 Il faut passer par le serveur : un navigateur refuse d'ouvrir ces fichiers en double-cliquant
 sur `index.html`.
+
+**Pour l'envoyer à quelqu'un** : `python scripts/export_web_standalone.py` assemble toute
+l'interface, ses données, les résumés et les logos dans un seul fichier,
+`exports/story_radar_interface.html`, qui s'ouvre d'un double-clic sans serveur (pas de bouton
+« Rafraîchir », suivi gardé dans le navigateur). Il contient le logo de Mediawan et des résumés
+d'éditeurs : à partager dans l'équipe, pas à publier (il n'est pas sur GitHub).
 
 ## Comment c'est rangé
 

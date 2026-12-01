@@ -33,6 +33,12 @@ data/raw/press_headlines.csv
 data/raw/synopses.csv
 web/data/synopses.json
 
+# the interface as one file, and the team recap: they hold the Mediawan logo and synopses, so they
+# are sent to the team, not published (scripts/export_web_standalone.py)
+exports/story_radar_interface.html
+exports/Story_Radar_recap_equipe.pdf
+exports/recap/
+
 # copy of exports/story_radar.html at the root of the folder, for convenience
 /story_radar.html
 # convenience copies of the French documents at the root of the folder
