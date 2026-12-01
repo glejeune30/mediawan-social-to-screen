@@ -45,18 +45,21 @@ ARCHIVE = ["story_id", "format", "title", "status", "score", "accel", "unaware",
            "wiki_page_age_months"]
 
 
-def collect(n_webtoons: int = 60, books_per_genre: int = 40):
+def collect(n_webtoons: int = 100, n_manga: int = 60, books_per_genre: int = 60):
     today = pd.Timestamp.today().normalize()
     last_month = (today.to_period("M") - 1).start_time   # last complete month
 
-    print("1/4 AniList: trending webtoons", flush=True)
-    web = anilist.trending_webtoons(n_webtoons)
-    hist = anilist.popularity_history(web["source_id"].tolist())
+    print("1/4 AniList: trending webtoons (Korea) and manga (Japan)", flush=True)
+    web = anilist.trending_webtoons(n_webtoons, country="KR").assign(format="Webtoon")
+    manga = anilist.trending_webtoons(n_manga, country="JP").assign(format="Manga")
+    web = pd.concat([web, manga], ignore_index=True).drop_duplicates("source_id")
+    # fans 30 days to 2 years ago: growth now, and the trajectory used to find "twins"
+    hist = anilist.popularity_history(web["source_id"].tolist(),
+                                      days_ago=(30, 60, 90, 180, 270, 365, 545, 730))
     past90 = hist[hist.days_ago == 90].set_index("source_id")["fans"]
     web["growth_90d"] = web["fans_now"] / web["source_id"].map(past90) - 1
     web["accel_signal"] = web["growth_90d"]       # acceleration: fan growth over 90 days
     web["activity_now"] = web["trending"]         # volume: AniList activity right now
-    web["format"] = "Webtoon"
     web["story_id"] = "al-" + web["source_id"].astype(str)
 
     print("2/4 Open Library: trending recent fiction", flush=True)
@@ -68,8 +71,8 @@ def collect(n_webtoons: int = 60, books_per_genre: int = 40):
 
     # AniList pages can overlap when the ranking moves during collection: one line per story
     stories = pd.concat([web, books], ignore_index=True).drop_duplicates("story_id")
-    print(f"   {(stories.format == 'Webtoon').sum()} webtoons, {(stories.format == 'Book').sum()} books",
-          flush=True)
+    print(f"   {(stories.format == 'Webtoon').sum()} webtoons, {(stories.format == 'Manga').sum()} manga, "
+          f"{(stories.format == 'Book').sum()} books", flush=True)
 
     print("3/4 Wikipedia: matching pages and reading monthly views", flush=True)
     stories = resolve_wikipedia(stories)
@@ -92,8 +95,11 @@ def collect(n_webtoons: int = 60, books_per_genre: int = 40):
              for r in v.itertuples()]
     history = pd.DataFrame(rows)
 
-    stories.drop(columns=["subjects"], errors="ignore").to_csv(RAW / "watchlist_raw.csv",
-                                                                index=False)
+    # synopses are the publishers' or fans' text: kept on this computer, not in the repository
+    if "synopsis" in stories:
+        stories[["story_id", "synopsis"]].dropna().to_csv(RAW / "synopses.csv", index=False)
+    stories.drop(columns=["subjects", "synopsis"], errors="ignore").to_csv(
+        RAW / "watchlist_raw.csv", index=False)
     history.to_csv(RAW / "watchlist_history.csv", index=False)
     (RAW / "watchlist_raw_meta.json").write_text(json.dumps({
         "snapshot": today.date().isoformat(),
@@ -137,6 +143,7 @@ def build() -> pd.DataFrame:
         "stories": int(len(wl)),
         "books": int((wl["format"] == "Book").sum()),
         "webtoons": int((wl["format"] == "Webtoon").sum()),
+        "manga": int((wl["format"] == "Manga").sum()),
         "with_wikipedia_page": int(wl["wiki_article"].notna().sum()),
         "status_counts": wl["status"].value_counts().to_dict(),
         "sources": ["AniList (webtoon fans)", "Open Library (book readers)",
@@ -154,6 +161,11 @@ if __name__ == "__main__":
         import runpy
         runpy.run_path(str(Path(__file__).with_name("run_enrich.py")), run_name="__main__")
     build()
-    # the web interface (server.py) reads web/data/radar.json: rebuild it from the new files
     import runpy
+    # the past adaptations each story resembles (scripts/build_twins.py), then the genre trends
+    print("Twins and genre trends", flush=True)
+    runpy.run_path(str(Path(__file__).with_name("build_twins.py")), run_name="__main__")
+    if "--offline" not in sys.argv:
+        runpy.run_path(str(Path(__file__).with_name("run_genres.py")), run_name="__main__")
+    # the web interface (server.py) reads web/data/radar.json: rebuild it from the new files
     runpy.run_path(str(Path(__file__).with_name("export_web_data.py")), run_name="__main__")

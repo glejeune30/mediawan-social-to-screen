@@ -51,6 +51,8 @@ def enrichment(r) -> dict:
         "wdAdaptations": g("wd_adaptations"),
         "wdSeries": None if isinstance(series, str) and re.fullmatch(r"Q\d+", series) else series,
         "wdSeriesParts": g("wd_series_parts"), "wdItem": g("wd_item"),
+        "wdPublishers": g("wd_publishers"), "olPublishers": g("ol_publishers"),
+        "muOriginalPublishers": g("mu_original_publishers"),
         "muUrl": g("mu_url"), "muLicensedEn": g("mu_licensed_en"), "muEnPublishers": g("mu_en_publishers"),
         "muForeignPublishers": g("mu_foreign_publishers"), "muCompleted": g("mu_completed"),
         "muChapters": g("mu_chapters"), "muAnime": g("mu_anime"),
@@ -94,6 +96,8 @@ def main() -> None:
 
     series = pd.read_csv(PROCESSED / "watchlist_series.csv")
     history = load_history()
+    tw = PROCESSED / "twins.json"
+    twins = json.loads(tw.read_text(encoding="utf-8")) if tw.exists() else {}
     out_stories = []
     for r in stories.itertuples():
         p = ref.loc[r.story_id]
@@ -123,6 +127,7 @@ def main() -> None:
             # what the buzz does not tell: rights, series, reach (src/radar/enrich.py)
             "x": enrichment(r),
             "history": history.get(r.story_id, []),
+            "twins": twins.get("twins", {}).get(r.story_id, []),
         })
 
     ids = {s["id"] for s in out_stories}
@@ -147,9 +152,19 @@ def main() -> None:
             "verdict", "deal", "source_url"]].to_dict("records")],
         "summary": json.loads((PROCESSED / "backtest_summary.json").read_text(encoding="utf-8")),
         "bench": bench(),
+        "twinsTest": twins.get("test"),
+        "genresScreen": (json.loads((PROCESSED / "genres_screen.json").read_text(encoding="utf-8"))
+                         if (PROCESSED / "genres_screen.json").exists() else None),
     }
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    # synopses: a separate file that stays on this computer (third-party text, see .gitignore)
+    syn = RAW / "synopses.csv"
+    if syn.exists():
+        s = pd.read_csv(syn).dropna()
+        s = s[s["story_id"].isin(ids)]
+        (OUT.parent / "synopses.json").write_text(json.dumps(dict(zip(s["story_id"], s["synopsis"])),
+                                                             ensure_ascii=False), encoding="utf-8")
     counts = pd.Series([s["py"]["status"] for s in out_stories]).value_counts().to_dict()
     print(f"saved {OUT} ({OUT.stat().st_size / 1e3:.0f} kB, {len(out_stories)} stories, {counts})")
 

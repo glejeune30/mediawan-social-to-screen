@@ -90,6 +90,27 @@ function benchSection(b) {
   </section>`;
 }
 
+/** The twins, tested like the rules: leave one story out, look at its 3 nearest bench stories. */
+function twinsSection(t) {
+  if (!t) return "";
+  const fmt = (k) => t.by_format?.[k] ? `${t.by_format[k].right}/${t.by_format[k].stories}` : "—";
+  return `
+  <section class="card fade-in">
+    <div class="card-head"><h2>Les jumeaux trient-ils mieux ?</h2>
+      <span class="hint">Chaque histoire du banc, cachée à tour de rôle, comparée à ses 3 plus proches voisines.</span></div>
+    <div class="kpis" style="margin-bottom:12px">
+      <div class="kpi"><div class="v">${pct(t.accuracy)}</div><div class="l">Bonnes réponses</div><div class="s">sur ${t.stories} histoires repérées</div></div>
+      <div class="kpi"><div class="v">${pct(t.majority_rate)}</div><div class="l">Sans réfléchir</div><div class="s">en répondant toujours la réponse la plus fréquente</div></div>
+      <div class="kpi"><div class="v">${fmt("Book")}</div><div class="l">Livres</div><div class="s">bonnes réponses</div></div>
+      <div class="kpi"><div class="v">${fmt("Webtoon")}</div><div class="l">Webtoons</div><div class="s">bonnes réponses</div></div>
+    </div>
+    <div class="callout"><b>Ce qu'on en retient.</b> Comparer une histoire aux adaptations passées (format, genres, âge,
+      notoriété, courbe de fans) fait à peine mieux que le hasard : un peu sur les livres, moins bien sur les webtoons,
+      dont les témoins sont presque tous de l'action-fantasy. Les jumeaux servent donc à <b>expliquer</b> une histoire
+      (« elle ressemble à… et voici ce qui lui est arrivé »), pas à prédire un achat.</div>
+  </section>`;
+}
+
 function firstTests(d) {
   const bt = d.backtest;
   const s = d.summary || {};
@@ -153,7 +174,8 @@ export function render(el, store) {
     critères que le buzz ne mesure pas : droits encore libres, genre et format adaptés au catalogue de Mediawan, lecture.
     Et pour Mediawan, une histoire populaire jamais adaptée n'est pas une erreur : c'est peut-être une opportunité.</div>
 
-  ${benchSection(b)}` : ""}
+  ${benchSection(b)}
+  ${twinsSection(d.twinsTest)}` : ""}
 
   ${firstTests(d)}`;
 }

@@ -29,6 +29,9 @@ web/assets/partners/
 data/team/
 # archive of trade-press headlines (third-party text): kept locally, not republished
 data/raw/press_headlines.csv
+# story synopses (publishers' and fans' text): kept locally, not republished
+data/raw/synopses.csv
+web/data/synopses.json
 
 # copy of exports/story_radar.html at the root of the folder, for convenience
 /story_radar.html

@@ -11,8 +11,8 @@ export default {
       options: (data) => topGenres(data.stories).map((g) => [g, g]),
       help: "Cochez un ou plusieurs genres. Aucun coché = tous les genres." },
     { key: "fitFormat", type: "select", label: "Format visé", default: "all",
-      options: [["all", "Livres et webtoons"], ["Book", "Livres (série ou film en prises de vues réelles)"],
-                ["Webtoon", "Webtoons (animation ou série)"]] },
+      options: [["all", "Tous les formats"], ["Book", "Livres (série ou film en prises de vues réelles)"],
+                ["Webtoon", "Webtoons (animation ou série)"], ["Manga", "Mangas (animation)"]] },
     { key: "fitPoints", type: "range", min: 0, max: 30, step: 1, unit: " pts", default: 10, label: "Bonus" },
   ],
   points(story, s) {

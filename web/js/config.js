@@ -21,7 +21,7 @@ export const STATUSES = [
 ];
 export const STATUS = Object.fromEntries(STATUSES.map((s) => [s.id, s]));
 
-export const FORMATS = { Book: "Livre", Webtoon: "Webtoon" };
+export const FORMATS = { Book: "Livre", Webtoon: "Webtoon", Manga: "Manga" };
 
 // Default settings = the rules presented to the jury (same results as the Python pipeline).
 export const CORE_DEFAULTS = {
@@ -31,7 +31,7 @@ export const CORE_DEFAULTS = {
   unawareMaxViews: 6000,
   actNowNeedsSpread: false,
   spreadGrowthPct: 25, spreadPageAgeMonths: 12,
-  showBooks: true, showWebtoons: true, hideAdapted: true,
+  showBooks: true, showWebtoons: true, showMangas: true, hideAdapted: true,
   minFans: 0, minReaders: 0,
   radarSweep: true, theme: "control", radarView: "3d",
   // buying window: above these sizes a story is already well known, its rights likely expensive
@@ -75,7 +75,7 @@ export const SETTINGS_SCHEMA = [
     label: "Diffusion", help: "L'histoire se propage-t-elle ?" },
 
   { group: "Accélération", key: "accelGrowthShare", type: "range", min: 0, max: 100, step: 5, unit: "%",
-    label: "Part de la croissance", help: "Le reste vient du volume d'activité actuel. Webtoons : fans sur 90 jours. Livres : activité des dernières 24 h comparée à la semaine d'avant." },
+    label: "Part de la croissance", help: "Le reste vient du volume d'activité actuel. Webtoons et mangas : fans sur 90 jours. Livres : activité des dernières 24 h comparée à la semaine d'avant." },
 
   { group: "Seuils des statuts", key: "actNowPct", type: "range", min: 50, max: 99, step: 1, unit: "e centile",
     label: "« Agir maintenant » à partir du", help: "90 = les 10 % qui accélèrent le plus dans leur format." },
@@ -95,8 +95,9 @@ export const SETTINGS_SCHEMA = [
     label: "Ou page Wikipedia créée depuis moins de", help: "Une page récente = l'histoire commence à se faire connaître." },
   { group: "Périmètre", key: "showBooks", type: "toggle", label: "Livres (Open Library)" },
   { group: "Périmètre", key: "showWebtoons", type: "toggle", label: "Webtoons (AniList)" },
+  { group: "Périmètre", key: "showMangas", type: "toggle", label: "Mangas (AniList)" },
   { group: "Périmètre", key: "hideAdapted", type: "toggle", label: "Masquer les histoires déjà adaptées" },
-  { group: "Périmètre", key: "minFans", type: "select", label: "Webtoons : au moins",
+  { group: "Périmètre", key: "minFans", type: "select", label: "Webtoons et mangas : au moins",
     options: [[0, "tous"], [1000, "1 000 fans"], [5000, "5 000 fans"], [20000, "20 000 fans"]] },
   { group: "Périmètre", key: "minReaders", type: "select", label: "Livres : au moins",
     options: [[0, "tous"], [20, "20 lecteurs"], [100, "100 lecteurs"], [500, "500 lecteurs"]] },
@@ -150,18 +151,19 @@ export const NAV = [
   { id: "radar", label: "Radar", icon: "radar" },
   { id: "liste", label: "Liste", icon: "list" },
   { id: "suivi", label: "Suivi", icon: "kanban" },
+  { id: "semaine", label: "La semaine", icon: "news" },
   { id: "tests", label: "Tests", icon: "chart" },
   { id: "methode", label: "Méthode", icon: "book" },
   { id: "reglages", label: "Réglages", icon: "sliders" },
 ];
 
 export const SOURCES = [
-  ["AniList", "Fans de webtoons (communauté)", "API publique, sans clé", "live"],
+  ["AniList", "Fans de webtoons et de mangas (communauté)", "API publique, sans clé", "live"],
   ["Open Library", "Lecteurs de livres (communauté)", "API publique, sans clé", "live"],
   ["Wikipedia", "Notoriété auprès du grand public", "API officielle, sans clé", "live"],
   ["Google Trends", "Recherches du grand public (test sur le passé)", "Client non officiel", "live"],
-  ["Wikidata", "Films, séries, animes tirés d'une histoire ; séries de livres", "API officielle, sans clé", "live"],
-  ["MangaUpdates", "Licences étrangères, chapitres, série terminée (webtoons)", "API officielle, sans clé", "live"],
+  ["Wikidata", "Films et séries tirés d'une histoire, séries de livres, éditeurs, genres adaptés chaque année", "API officielle, sans clé", "live"],
+  ["MangaUpdates", "Éditeurs d'origine et étrangers, chapitres, série terminée (webtoons, mangas)", "API officielle, sans clé", "live"],
   ["Open Library (éditions)", "Langues de traduction (livres)", "API publique, sans clé", "live"],
   ["Presse professionnelle", "Annonces de contrats : Deadline, Variety, Hollywood Reporter, Anime News Network", "Flux RSS publics, archivés à chaque collecte", "live"],
   ["TMDB", "Genres qui marchent à l'écran, adaptations existantes", "API officielle, clé gratuite", "planned"],

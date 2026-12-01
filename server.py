@@ -90,6 +90,8 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json(STATUS)
         if self.path.startswith("/api/suivi"):
             return self._json(read_suivi())
+        if self.path.startswith("/data/synopses.json") and not (WEB / "data" / "synopses.json").exists():
+            return self._json({})   # synopses stay on the computer that collected them
         return super().do_GET()
 
     def do_POST(self):
@@ -124,13 +126,20 @@ class Handler(SimpleHTTPRequestHandler):
         pass
 
 
+class Server(ThreadingHTTPServer):
+    # the interface loads about 30 small modules at once: a longer queue than the default 5, so
+    # that no request is refused while the others are served
+    request_queue_size = 128
+    daemon_threads = True
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description="Story Radar local server")
     # 8600, not Streamlit's 8501: the old prototype can still run beside it without clashing
     ap.add_argument("--port", type=int, default=8600)
     ap.add_argument("--host", default="127.0.0.1", help="127.0.0.1 = only this computer")
     args = ap.parse_args()
-    server = ThreadingHTTPServer((args.host, args.port), Handler)
+    server = Server((args.host, args.port), Handler)
     print(f"Story Radar: http://localhost:{args.port}  (Ctrl+C to stop)", flush=True)
     try:
         server.serve_forever()

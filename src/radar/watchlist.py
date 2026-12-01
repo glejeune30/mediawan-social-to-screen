@@ -40,10 +40,11 @@ def is_screen_adaptation(desc: str, title: str, fmt: str) -> bool:
     desc = desc or ""
     if not any(w in desc for w in SCREEN_WORDS):
         return False
-    if any(w in desc for w in ("novel", "manhwa", "webtoon", "comic")):
+    if any(w in desc for w in ("novel", "manhwa", "webtoon", "comic", "manga")):
         return False   # the page is about the story itself, not its adaptation
     distinctive = len(re.findall(r"\w+", title or "")) >= 3
-    return (fmt == "Webtoon" and "south korean" in desc) or distinctive
+    return ((fmt == "Webtoon" and "south korean" in desc) or (fmt == "Manga" and "japanese" in desc)
+            or distinctive)
 
 
 def clean_books(df: pd.DataFrame) -> pd.DataFrame:
@@ -112,10 +113,13 @@ def revalidate(stories: pd.DataFrame) -> pd.DataFrame:
 def _variants(row) -> list[str]:
     if row.format == "Book":
         return [f"{row.title} (novel)", row.title, f"{row.title} (book)"]
-    out = [f"{row.title} (manhwa)", f"{row.title} (webtoon)", f"{row.title} (web novel)", row.title]
+    if row.format == "Manga":
+        out = [f"{row.title} (manga)", row.title]
+    else:
+        out = [f"{row.title} (manhwa)", f"{row.title} (webtoon)", f"{row.title} (web novel)", row.title]
     alt = getattr(row, "alt_title", None)
     if isinstance(alt, str) and alt != row.title:
-        out.append(alt)   # romanised Korean title, sometimes used as the page name
+        out.append(alt)   # romanised title, sometimes used as the page name
     return out
 
 
@@ -135,7 +139,7 @@ def resolve_wikipedia(stories: pd.DataFrame) -> pd.DataFrame:
     missing = stories[~stories["story_id"].isin(found)]
     print(f"   exact titles: {len(found)} found, searching {len(missing)} more", flush=True)
     for r in missing.itertuples():
-        hint = "novel" if r.format == "Book" else "manhwa OR webtoon"
+        hint = {"Book": "novel", "Manga": "manga"}.get(r.format, "manhwa OR webtoon")
         try:
             results = wikipedia.search_pages(f'"{r.title}" {hint}')
         except Exception as e:
@@ -233,7 +237,7 @@ def score(df: pd.DataFrame) -> pd.DataFrame:
 
     # plain-language signals
     def fan_signal(r):
-        if r.format == "Webtoon":
+        if r.format != "Book":
             g = " · new, under 90 days" if pd.isna(r.growth_90d) else f", {r.growth_90d:+.1%} in 90 days"
             return f"{_k(r.fans_now)} fans{g}"
         return f"{r.last_24h:.0f} reader logs in 24 h (vs {r.previous_days_avg:.0f}/day)"
@@ -246,13 +250,14 @@ def score(df: pd.DataFrame) -> pd.DataFrame:
 
     def why(r):
         top = max(1, round((1 - r.accel) * 100))
-        if r.format == "Webtoon":
+        kind = "mangas" if r.format == "Manga" else "webtoons"
+        if r.format != "Book":
             if pd.isna(r.growth_90d):
                 first = (f"New on AniList (less than 90 days of history), already {_k(r.fans_now)} "
-                         f"fans (top {top}% of tracked webtoons)")
+                         f"fans (top {top}% of tracked {kind})")
             else:
                 first = (f"AniList fan base {r.growth_90d:+.1%} in 90 days, {_k(r.fans_now)} fans "
-                         f"today (top {top}% of tracked webtoons)")
+                         f"today (top {top}% of tracked {kind})")
         else:
             first = (f"Open Library readers: {r.last_24h:.0f} logs in the last 24 h against "
                      f"{r.previous_days_avg:.0f} per day the week before (top {top}% of tracked books)")
@@ -264,7 +269,7 @@ def score(df: pd.DataFrame) -> pd.DataFrame:
             second = f"Wikipedia: {_k(r.wiki_views_month)} views last month{trend}"
         if isinstance(r.adaptation, str) and r.adaptation:
             third = f"Already adapted: {r.adaptation}"
-        elif r.format == "Webtoon":
+        elif r.format != "Book":
             third = "No anime adaptation listed on AniList (check live-action rights)"
         else:
             third = "No adaptation listed on Wikipedia: check rights with the publisher"

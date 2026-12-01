@@ -15,7 +15,7 @@ export function polarRadar(rows, { sweep = true } = {}) {
   const rad = (score) => R * (0.08 + 0.92 * (1 - score / 100));
   const pos = (r) => {
     const t = (hash(r.id) % 997) / 997;
-    const deg = (r.format === "Webtoon" ? 14 : 194) + t * 152;
+    const deg = (r.format !== "Book" ? 14 : 194) + t * 152;
     const a = (deg * Math.PI) / 180, d = rad(r.score);
     return [cx + d * Math.sin(a), cy - d * Math.cos(a)];
   };
@@ -45,7 +45,7 @@ export function polarRadar(rows, { sweep = true } = {}) {
     ${sweep ? `<g class="sweep"><path d="${wedge}" fill="url(#polar-sweep)"/>
       <line x1="${cx}" y1="${cy}" x2="${cx}" y2="${cy - R}" class="sweep-line"/></g>` : ""}
     <text x="${cx - R * 0.72}" y="${cy - R * 0.92}" class="half-label" text-anchor="middle">LIVRES</text>
-    <text x="${cx + R * 0.72}" y="${cy - R * 0.92}" class="half-label" text-anchor="middle">WEBTOONS</text>
+    <text x="${cx + R * 0.72}" y="${cy - R * 0.92}" class="half-label" text-anchor="middle">${rows.some((x) => x.format === "Manga") ? "WEBTOONS · MANGAS" : "WEBTOONS"}</text>
     ${dots}
     <circle cx="${cx}" cy="${cy}" r="5" style="fill:var(--text)"/>
   </svg>`;
@@ -83,6 +83,32 @@ export function scatterMap(rows, settings) {
   </svg>`;
 }
 
+/** Two fan trajectories side by side: this story over the last 2 years, and its twin over the 2
+ *  years before the radar would have flagged it. Both relative to the last point (= 100 %). */
+export function twinChart(traj, mineLabel, twinLabel) {
+  const W = 480, H = 150, L = 44, B = 26, T = 12, Rm = 10;
+  const months = [...traj.months, 0];
+  const mine = [...traj.mine, 1], twin = [...traj.twin, 1];
+  const all = [...mine, ...twin].filter((v) => v !== null && v > 0);
+  if (all.length < 4) return "";
+  const lo = Math.log10(Math.min(...all)), hi = Math.log10(Math.max(...all, 1));
+  const X = (m) => L + ((24 - m) / 24) * (W - L - Rm);
+  const Y = (v) => T + (H - T - B) - ((Math.log10(v) - lo) / ((hi - lo) || 1)) * (H - T - B);
+  const path = (vals) => vals.map((v, i) => (v ? `${X(months[i]).toFixed(1)},${Y(v).toFixed(1)}` : null))
+    .filter(Boolean).map((p, i) => `${i ? "L" : "M"}${p}`).join(" ");
+  const ticks = [0.1, 0.25, 0.5, 1].filter((v) => Math.log10(v) >= lo - 0.01 && Math.log10(v) <= hi + 0.01);
+  return `<svg class="mini twin-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Trajectoires comparées">
+    ${ticks.map((v) => `<line x1="${L}" x2="${W - Rm}" y1="${Y(v)}" y2="${Y(v)}" class="gridline"/>
+      <text x="${L - 6}" y="${Y(v) + 4}" class="tick" text-anchor="end">${Math.round(v * 100)} %</text>`).join("")}
+    ${[24, 12].map((m) => `<text x="${X(m)}" y="${H - 8}" class="tick" text-anchor="middle">−${m} mois</text>`).join("")}
+    <text x="${W - 2}" y="${H - 8}" class="tick" text-anchor="end">alerte / aujourd'hui</text>
+    <path d="${path(twin)}" fill="none" stroke="${PALETTE.plum2}" stroke-width="2.5" stroke-dasharray="6 4"/>
+    <path d="${path(mine)}" fill="none" stroke="${PALETTE.coral}" stroke-width="2.5"/>
+  </svg>
+  <div class="twin-legend"><span style="color:${PALETTE.coral}">— ${esc(mineLabel)}, aujourd'hui</span>
+    <span style="color:${PALETTE.plum2}">- - ${esc(twinLabel)}, avant son alerte</span></div>`;
+}
+
 /** Line chart for a time series [[isoDate, value], ...]. */
 export function lineChart(points, { color = PALETTE.coral, label = "" } = {}) {
   if (!points?.length) return "";
@@ -99,13 +125,22 @@ export function lineChart(points, { color = PALETTE.coral, label = "" } = {}) {
   const step = niceStep(y1 - y0);
   const yt = []; for (let v = Math.ceil(y0 / step) * step; v <= y1; v += step) yt.push(v);
   const months = points.map((p) => new Date(p[0]).toLocaleDateString("fr-FR", { month: "short", year: "2-digit" }));
+  // dates: the last one always, then leftwards only those that leave room (points can be a month apart on a 2-year axis)
+  const last = points.length - 1;
+  const shown = new Set([last]);
+  for (let i = last - 1, edge = W - Rm; i >= 0; i--) {
+    if (edge - X(xs[i]) >= 62) { shown.add(i); edge = X(xs[i]); }
+  }
+  const dateLabel = (i) => (!shown.has(i) ? "" : i === last && points.length > 1
+    ? `<text x="${W - 2}" y="${H - 8}" class="tick" text-anchor="end">${months[i]}</text>`
+    : `<text x="${X(xs[i])}" y="${H - 8}" class="tick" text-anchor="middle">${months[i]}</text>`);
   return `<svg class="mini" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}">
     ${yt.map((v) => `<line x1="${L}" x2="${W - Rm}" y1="${Y(v)}" y2="${Y(v)}" class="gridline"/>
       <text x="${L - 8}" y="${Y(v) + 4}" class="tick" text-anchor="end">${k(v)}</text>`).join("")}
     <path d="${area}" fill="${color}" opacity=".10"/>
     <path d="${path}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linejoin="round"/>
     ${points.map((p, i) => `<circle cx="${X(xs[i])}" cy="${Y(p[1])}" r="4" fill="${color}" style="stroke:var(--card)" stroke-width="1.5"><title>${months[i]} : ${nf.format(p[1])}</title></circle>
-      <text x="${X(xs[i])}" y="${H - 8}" class="tick" text-anchor="middle">${months[i]}</text>`).join("")}
+      ${dateLabel(i)}`).join("")}
   </svg>`;
 }
 

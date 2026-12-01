@@ -179,7 +179,7 @@ rests on what buzz does not measure, so each collection now adds, from public so
 |---|---|---|
 | Is it already adapted, or announced? | Wikidata, property "based on" (P144) | films, TV series, anime, announced projects; one found = status "Already adapted" |
 | Has a deal been reported? | RSS feeds of Deadline, Variety, The Hollywood Reporter, Anime News Network | headlines naming the story together with deal words (option, rights, series, film…), shown on the story page to check by hand |
-| Who can we talk to? | MangaUpdates | foreign licences of a webtoon (e.g. 41 of 50 webtoons this week have an English publisher) |
+| Who can we talk to? | MangaUpdates, Wikidata (P123), Open Library | original and foreign publishers (1 Dec: 130 of the 160 webtoons and manga have an English publisher; an original publisher is known for 213 of the 231 stories) |
 | Can it feed several seasons? | Wikidata (series of a book, number of volumes), MangaUpdates (chapters, completed) | shown on the story page; "Prime aux sagas" extension |
 | Does it travel? | Open Library editions | languages of the editions; "Potentiel international" extension |
 
@@ -198,6 +198,49 @@ Library, or 30,000 Wikipedia views a month) › too early (acceleration below th
 threshold) › open (accelerating, mainstream unaware, no spreading yet) › closing. This week: 37
 open, 2 closing, 10 already well known, 46 too early, 10 closed. Like any new source, they
 go through the test bench before changing the rules.
+
+## 9. Twins, contact, genres on screen (1 Dec)
+
+**Twins** (`scripts/build_twins.py`). Each story of the radar is compared with the 19 adapted
+stories of the bench as they were at their first alert: format (a manga counts as close to a
+webtoon), genres (`data/seeds/bench_genres.csv`: AniList for webtoons, labelled by hand for books),
+months since publication, Wikipedia page and views, and, for webtoons and manga, the AniList fan
+curve over the 2 previous years. Weights: genres 35 %, format 25 %, age 15 %, curve 15 %,
+mainstream 10 %. The two closest are shown with their deal and its source.
+
+Tested like the rules, leaving each flagged bench story out and looking at its 3 nearest
+neighbours: **57 % right, against 54 % by always answering the majority**; 12 of 17 books, 8 of 18
+webtoons (the never-adapted webtoons of the bench are almost all action-fantasy, the adapted ones
+are more varied). Twins are therefore shown as a way to explain a story ("it looks like...,
+here is what happened to it"), not as a forecast.
+
+**Contact and format** (`web/js/insights.js`): the original publisher (MangaUpdates, Wikidata,
+Open Library editions), the English licensees, and a suggested screen format from simple rules
+(manga: animation; action-fantasy webtoon: animation; romance or drama webtoon: live-action series;
+book saga of 3 volumes or more: multi-season series; standalone thriller: mini-series or film).
+
+**Genres on screen** (`scripts/run_genres.py`): films and series with "based on" (P144) a work
+whose genre (P136) is known on Wikidata, released per year since 2018, mapped to the radar's
+genres. Ranked into thirds: very adapted, common, still rare. Wikidata genres are incomplete: an
+order of magnitude, used by the story page and an optional extension ("Genres rares à l'écran"),
+not by the score. First run, 2023–2025 (trend against 2020–2022):
+
+| Level | Genres (films and series released in 2023–2025) |
+|---|---|
+| Very adapted | comedy 131 (−22 %), thriller & mystery 91 (−43 %), drama 82 (−25 %), horror 63 (−16 %) |
+| Common | fantasy 62 (−13 %), romance 60 (−6 %), science fiction 53 (+15 %), adventure 48 (+2 %) |
+| Still rare | action 44 (+19 %), young adult 28 (−15 %), historical 24 (0 %), supernatural 17 (+13 %), slice of life 5 |
+
+Part of the falls may come from Wikidata filling in recent works slowly: compare genres with each
+other rather than years.
+
+**Confirmed alerts**: an "Act now" story that was already "Act now" at the previous collection.
+1 Dec: none yet. Only 46 stories of the 26 Nov collection are still trending, and none of them was
+"Act now" both times; the archive (`data/history/`) grows with each collection.
+
+**Coverage**: from 1 December, 100 trending webtoons and 60 trending Japanese manga on AniList,
+and more Open Library books per genre: 231 stories (100 webtoons, 60 manga, 71 books), of which
+53 are already adapted (36 found through Wikidata) and 22 are "Act now".
 
 ## Known limits
 

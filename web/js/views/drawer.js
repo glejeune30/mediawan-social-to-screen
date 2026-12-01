@@ -2,6 +2,8 @@
 import { STATUS, STAGES, RIGHTS, WINDOW } from "../config.js";
 import { lineChart, barChart, scoreRing } from "../charts.js";
 import { esc, icon, pill, cover, fmtLabel, fmtDate, nf, toast } from "../ui.js";
+import { contact, formatAdvice, genreScreen, LEVELS, confirmed } from "../insights.js";
+import { twinChart } from "../charts.js";
 
 const panel = () => document.querySelector("#drawer .drawer-panel");
 let current = null;   // id of the story shown
@@ -22,7 +24,7 @@ export function openStory(store, id) {
     ["Diffusion", r.spreading, s.wSpread / sum, "#8E74C2", r.spreading ? "page récente ou vues en hausse" : "pas de hausse visible"],
   ];
   let community = "";
-  if (r.format === "Webtoon" && ser.fans?.length) {
+  if (r.format !== "Book" && ser.fans?.length) {
     community = `<div><h3>Fans sur AniList</h3>${lineChart(ser.fans, { label: "Fans sur AniList" })}</div>`;
   } else if (ser.reader_activity?.length) {
     community = `<div><h3>Activité des lecteurs sur Open Library</h3>${barChart(
@@ -40,7 +42,7 @@ export function openStory(store, id) {
     <div class="d-hero">
       ${r.cover ? `<img class="cover-big" src="${esc(r.cover)}" alt="" referrerpolicy="no-referrer">` : cover(r, "cover-big cover-ph")}
       <div style="min-width:0">
-        ${pill(r.status)}
+        ${pill(r.status)}${confirmed(r) ? `<span class="pill pill-sm confirmed">${icon("check", 12)} confirmée</span>` : ""}
         <h2>${esc(r.title)}</h2>
         <div class="d-meta">${esc(r.author || "Auteur inconnu")} · ${fmtLabel(r.format)}${r.year ? ` · première publication ${r.year}` : ""}</div>
         <div class="d-tags">${r.genres.map((g) => `<span class="tag">${esc(g)}</span>`).join("")}</div>
@@ -49,6 +51,7 @@ export function openStory(store, id) {
             ${f ? `Suivie · ${esc(STAGES.find((x) => x.id === f.stage)?.label || "")}` : "Suivre"}</button>
           <button class="btn d-follow ${store.state.compare.includes(id) ? "on-soft" : ""}" id="d-compare">${icon("columns", 16)}
             ${store.state.compare.includes(id) ? "Dans la comparaison" : "Comparer"}</button>
+          <a class="btn d-follow" href="#/dossier/${encodeURIComponent(id)}">${icon("download", 16)} Dossier</a>
         </div>
       </div>
       <button class="d-close" aria-label="Fermer">${icon("close", 18)}</button>
@@ -62,6 +65,7 @@ export function openStory(store, id) {
         <span class="pill pill-sm" style="--pill:${WINDOW[r.window].color};--pill-text:${WINDOW[r.window].text}">${esc(WINDOW[r.window].label)}</span>
         <span><b>Fenêtre d'achat.</b> ${esc(WINDOW[r.window].help)}</span></div>` : ""}
       ${f ? followBlock(f) : ""}
+      ${synopsisBlock(store.state.synopses?.[id])}
       <div><h3>Pourquoi ce statut</h3><ul class="reasons">${r.reasons.map((t) => `<li>${esc(t)}</li>`).join("")}</ul></div>
       <div class="parts"><h3>D'où vient le score</h3>
         ${parts.map(([lab, val, w, col, note]) => `<div class="part"><span>${lab}<div class="muted" style="font-size:11.5px">${esc(note)}</div></span>
@@ -71,13 +75,15 @@ export function openStory(store, id) {
           <span class="ext-badge">${icon("blocks", 14)} extension</span>
           <span class="pts">${e.points > 0 ? "+" : ""}${e.points}</span></div>`).join("")}
       </div>
+      ${twinsBlock(r)}
+      ${contactBlock(r)}
       ${rightsBlock(r, x)}
-      ${potentialBlock(r, x)}
+      ${potentialBlock(r, x, store.state.data)}
       ${community}
       ${wiki}
       ${historyBlock(r)}
       <div class="d-links">
-        <a class="btn" href="${esc(r.src)}" target="_blank" rel="noopener">${icon("external", 16)} ${r.format === "Webtoon" ? "Page AniList" : "Page Open Library"}</a>
+        <a class="btn" href="${esc(r.src)}" target="_blank" rel="noopener">${icon("external", 16)} ${r.format !== "Book" ? "Page AniList" : "Page Open Library"}</a>
         ${r.wikiUrl ? `<a class="btn" href="${esc(r.wikiUrl)}" target="_blank" rel="noopener">${icon("external", 16)} Wikipedia</a>` : ""}
         ${x.muUrl ? `<a class="btn" href="${esc(x.muUrl)}" target="_blank" rel="noopener">${icon("external", 16)} MangaUpdates</a>` : ""}
         <a class="btn" href="https://www.google.com/search?q=${encodeURIComponent(`"${r.title}" adaptation rights`)}" target="_blank" rel="noopener">${icon("search", 16)} Chercher les droits</a>
@@ -125,7 +131,7 @@ function followBlock(f) {
 }
 
 /** What our sources say about the rights: adaptations listed, trade press, licences. */
-function rightsBlock(r, x) {
+export function rightsBlock(r, x) {
   const items = [];
   if (r.adapted) items.push(["warn", `Adaptation déjà listée : ${r.adaptation || "voir les sources"}`]);
   if (x.wdAdaptations && !r.adapted) items.push(["warn", `Wikidata : ${x.wdAdaptations}`]);
@@ -134,7 +140,7 @@ function rightsBlock(r, x) {
     for (const p of x.press) items.push(["press", `<a href="${esc(p.link)}" target="_blank" rel="noopener">${esc(p.title)}</a>
       <span class="muted"> · ${esc(p.outlet)}${p.date ? `, ${esc(fmtDate(p.date, { day: "numeric", month: "short", year: "numeric" }))}` : ""}</span>`, true]);
   }
-  if (r.format === "Webtoon" && x.muLicensedEn !== null && x.muLicensedEn !== undefined) {
+  if (r.format !== "Book" && x.muLicensedEn !== null && x.muLicensedEn !== undefined) {
     items.push(["info", x.muLicensedEn
       ? `Licence d'édition en anglais : ${esc(x.muEnPublishers || "oui")}. L'éditeur d'origine vend déjà ses droits à l'étranger : un interlocuteur à contacter.`
       : "Pas encore d'édition anglaise sous licence (MangaUpdates).", true]);
@@ -147,15 +153,55 @@ function rightsBlock(r, x) {
 }
 
 /** Series potential and international reach. */
-function potentialBlock(r, x) {
+/** The past adaptations this story resembles most (scripts/build_twins.py). */
+export function twinsBlock(r) {
+  if (!r.twins?.length) return "";
+  return `<div><h3>${icon("columns", 16)} Ses jumeaux</h3>
+    <p class="muted" style="font-size:12.5px;margin:0 0 8px">Les adaptations passées qui lui ressemblaient le plus au moment
+    où le radar les aurait repérées. Un repère pour expliquer l'histoire, pas une prédiction (voir la page Tests).</p>
+    <div class="twins">${r.twins.map((t) => `<div class="twin">
+      <div class="twin-head"><b>${esc(t.title)}</b><span class="twin-sim">${Math.round(t.sim * 100)} %</span></div>
+      <div class="twin-why">${t.why.map((w) => `<span class="tag">${esc(w)}</span>`).join("")}</div>
+      <div class="twin-deal">Alerte en ${esc(fmtDate(t.alert, { month: "short", year: "numeric" }))} →
+        <a href="${esc(t.source_url)}" target="_blank" rel="noopener">${esc(t.event)}</a>,
+        <b>${esc(fmtDate(t.deal, { month: "short", year: "numeric" }))}</b>${t.lead > 0 ? ` (${Math.round(t.lead)} mois plus tard)` : ""}</div>
+      ${t.traj ? twinChart(t.traj, r.title, t.title) : ""}
+    </div>`).join("")}</div></div>`;
+}
+
+/** Who holds the rights and who to call. */
+export function contactBlock(r) {
+  const c = contact(r);
+  const adv = formatAdvice(r);
+  return `<div class="contact"><h3>${icon("users", 16)} Contact et format</h3>
+    <dl class="kv">
+      <dt>Éditeur d'origine</dt><dd>${c.original ? `${esc(c.original)} <span class="muted">(${esc(c.source)})</span>` : `<span class="muted">non trouvé dans nos sources</span>`}</dd>
+      ${c.foreign ? `<dt>Éditeurs en anglais</dt><dd>${esc(c.foreign)}</dd>` : ""}
+      <dt>Auteur</dt><dd>${esc(c.author || "inconnu")}</dd>
+      <dt>Format conseillé</dt><dd><b>${esc(adv.label)}</b> <span class="muted">· ${esc(adv.why)}</span></dd>
+    </dl>
+    <div class="d-links" style="margin-top:8px">${c.links.map((l) => `<a class="btn" href="${esc(l.url)}" target="_blank" rel="noopener">${icon("search", 14)} Droits chez ${esc(l.who)}</a>`).join("")}</div>
+  </div>`;
+}
+
+export function synopsisBlock(text) {
+  return text ? `<div><h3>L'histoire</h3><p class="synopsis">${esc(text)}</p></div>` : "";
+}
+
+export function potentialBlock(r, x, data) {
   const rows = [];
+  for (const g of genreScreen(r, data)) {
+    const lv = LEVELS[g.level];
+    rows.push([icon("chart", 15), `${esc(g.genre)} : <b>${esc(lv.label)}</b> (${g.recent} films et séries adaptés en
+      ${data.genresScreen.recent_years.join("–")}${g.trend ? `, ${g.trend >= 1 ? "+" : ""}${Math.round((g.trend - 1) * 100)} % sur 3 ans` : ""})`]);
+  }
   if (x.wdSeries || x.wdSeriesParts > 1) {
     rows.push([icon("layers", 15), `${x.wdSeries ? `Tome d'une série : <b>${esc(x.wdSeries)}</b>` : "Fait partie d'une série"}${
       x.wdSeriesParts ? ` (${x.wdSeriesParts} tome${x.wdSeriesParts > 1 ? "s" : ""} sur Wikidata)` : ""}`]);
   }
   if (x.muChapters) rows.push([icon("layers", 15), `${nf.format(x.muChapters)} chapitres${x.muCompleted ? ", série terminée" : ", en cours"}`]);
   if (x.olLanguages) rows.push([icon("globe", 15), `Éditions en <b>${x.olLanguages}</b> langue${x.olLanguages > 1 ? "s" : ""} (${nf.format(x.olEditions || 0)} éditions sur Open Library)`]);
-  if (x.muForeignPublishers) rows.push([icon("globe", 15), `<b>${x.muForeignPublishers}</b> éditeur${x.muForeignPublishers > 1 ? "s" : ""} hors de Corée`]);
+  if (x.muForeignPublishers) rows.push([icon("globe", 15), `<b>${x.muForeignPublishers}</b> éditeur${x.muForeignPublishers > 1 ? "s" : ""} hors de son pays d'origine`]);
   if (!rows.length) return "";
   return `<div><h3>${icon("target", 16)} Potentiel</h3><ul class="checks">${rows.map(([i, t]) => `<li class="chk-pot">${i}<span>${t}</span></li>`).join("")}</ul></div>`;
 }

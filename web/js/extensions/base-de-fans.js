@@ -13,11 +13,11 @@ export default {
     { key: "fanBasePoints", type: "range", min: 0, max: 20, step: 1, unit: " pts", default: 5, label: "Bonus" },
   ],
   points(story, s) {
-    const big = story.format === "Webtoon"
+    const big = story.format !== "Book"
       ? (story.s.fansNow ?? 0) >= s.fanBaseWebtoon
       : (story.s.wantToRead ?? 0) >= s.fanBaseBook;
     if (!big) return null;
-    return { points: s.fanBasePoints, reason: story.format === "Webtoon"
+    return { points: s.fanBasePoints, reason: story.format !== "Book"
       ? "Communauté déjà large sur AniList" : "Beaucoup de lecteurs veulent le lire sur Open Library" };
   },
 };

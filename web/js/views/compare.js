@@ -3,6 +3,7 @@
 import { STAGES, RIGHTS, WINDOW } from "../config.js";
 import { esc, icon, pill, cover, fmtLabel, nf, rightsBadge } from "../ui.js";
 import { signalShort, mainstreamShort } from "./common.js";
+import { contact, formatAdvice } from "../insights.js";
 
 export const title = "Comparer";
 
@@ -70,6 +71,9 @@ export function render(el, store, ctx) {
     ${line("Communauté", rows.map((r) => esc(signalShort(r))))}
     ${line("Grand public", rows.map((r) => esc(mainstreamShort(r))))}
     ${line("Droits et contrats", rows.map(rights))}
+    ${line("À contacter", rows.map((r) => { const c = contact(r); return c.original ? esc(c.original) + (c.foreign ? `<br><span class="muted">en anglais : ${esc(c.foreign)}</span>` : "") : `<span class="muted">à identifier</span>`; }))}
+    ${line("Format conseillé", rows.map((r) => { const a = formatAdvice(r); return `<b>${esc(a.label)}</b><br><span class="muted" style="font-size:12.5px">${esc(a.why)}</span>`; }))}
+    ${line("Jumeau", rows.map((r) => r.twins?.[0] ? `<b>${esc(r.twins[0].title)}</b> <span class="muted">${Math.round(r.twins[0].sim * 100)} %</span><br><span style="font-size:12.5px">${esc(r.twins[0].event)}</span>` : `<span class="muted">—</span>`))}
     ${line("Potentiel", rows.map(potential))}
     ${line("Genres", rows.map((r) => `<div class="cmp-tags">${r.genres.slice(0, 4).map((g) => `<span class="tag">${esc(g)}</span>`).join("") || "—"}</div>`))}
     ${line("Suivi de l'équipe", rows.map(follow))}

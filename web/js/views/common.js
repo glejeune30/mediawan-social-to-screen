@@ -18,7 +18,7 @@ export function bindDots(root, store, ctx) {
 }
 
 export function signalShort(r) {
-  if (r.format === "Webtoon") {
+  if (r.format !== "Book") {
     const g = r.s.growth90d;
     return `${k(r.s.fansNow ?? 0)} fans${g === null || g === undefined ? " · nouveau" : ` · ${g >= 0 ? "+" : ""}${(g * 100).toFixed(1).replace(".", ",")} % / 90 j`}`;
   }

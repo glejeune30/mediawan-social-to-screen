@@ -29,7 +29,8 @@ export function awareness(views) {
 export function inScope(story, s) {
   if (story.format === "Book" && !s.showBooks) return false;
   if (story.format === "Webtoon" && !s.showWebtoons) return false;
-  if (story.format === "Webtoon" && (story.s.fansNow ?? 0) < s.minFans) return false;
+  if (story.format === "Manga" && s.showMangas === false) return false;
+  if (story.format !== "Book" && (story.s.fansNow ?? 0) < s.minFans) return false;
   if (story.format === "Book" && (story.s.readers ?? 0) < s.minReaders) return false;
   return activeExtensions(s).every((e) => !e.keep || safe(e, () => e.keep(story, s), true) !== false);
 }
@@ -48,7 +49,7 @@ export function scoreAll(stories, s) {
   const out = stories.map((st) => ({ ...st }));
   // (100 - x) / 100 rather than 1 - x / 100: 1 - 0.7 = 0.30000000000000004, which breaks exact ties
   const share = s.accelGrowthShare / 100, rest = (100 - s.accelGrowthShare) / 100;
-  for (const fmt of ["Book", "Webtoon"]) {
+  for (const fmt of [...new Set(out.map((r) => r.format))]) {   // percentiles within each format
     const g = out.filter((r) => r.format === fmt);
     const gp = pctRank(g.map((r) => r.s.accelSignal));
     const ap = pctRank(g.map((r) => r.s.activityNow));
@@ -94,15 +95,17 @@ export function scoreAll(stories, s) {
 
 const nf = new Intl.NumberFormat("fr-FR");
 export const k = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1).replace(".", ",")} M`
-  : n >= 1e3 ? `${Math.round(n / 1e3)} k` : nf.format(Math.round(n)));
+  : n >= 1e4 ? `${Math.round(n / 1e3)} k`
+  : n >= 1e3 ? `${(n / 1e3).toFixed(1).replace(/\.0$/, "").replace(".", ",")} k` : nf.format(Math.round(n)));
 
 function reasons(r) {
   const top = Math.max(1, Math.round((1 - r.accel) * 100));
   const out = [];
-  if (r.format === "Webtoon") {
+  if (r.format !== "Book") {
+    const kind = r.format === "Manga" ? "mangas" : "webtoons";
     out.push(r.s.growth90d === null || r.s.growth90d === undefined
-      ? `Nouveau sur AniList (moins de 90 jours d'historique), déjà ${k(r.s.fansNow)} fans (top ${top} % des webtoons suivis)`
-      : `Base de fans AniList ${r.s.growth90d >= 0 ? "+" : ""}${(r.s.growth90d * 100).toFixed(1).replace(".", ",")} % en 90 jours, ${k(r.s.fansNow)} fans aujourd'hui (top ${top} % des webtoons suivis)`);
+      ? `Nouveau sur AniList (moins de 90 jours d'historique), déjà ${k(r.s.fansNow)} fans (top ${top} % des ${kind} suivis)`
+      : `Base de fans AniList ${r.s.growth90d >= 0 ? "+" : ""}${(r.s.growth90d * 100).toFixed(1).replace(".", ",")} % en 90 jours, ${k(r.s.fansNow)} fans aujourd'hui (top ${top} % des ${kind} suivis)`);
   } else {
     out.push(`Lecteurs Open Library : ${Math.round(r.s.last24h ?? 0)} ajouts sur les dernières 24 h, contre ${Math.round(r.s.prevDaysAvg ?? 0)} par jour la semaine d'avant (top ${top} % des livres suivis)`);
   }
@@ -116,7 +119,7 @@ function reasons(r) {
   }
   if (r.waiting) out.push("Accélère fort, mais sa page Wikipedia ne confirme pas encore (réglage « double confirmation ») : à préparer en attendant");
   if (r.adapted) out.push(`Déjà adaptée : ${r.adaptation || "adaptation listée"}`);
-  else if (r.format === "Webtoon") out.push("Aucun anime listé sur AniList : vérifier les droits en prises de vues réelles");
+  else if (r.format !== "Book") out.push("Aucun anime listé sur AniList : vérifier les droits en prises de vues réelles");
   else out.push("Aucune adaptation listée sur Wikipedia : vérifier les droits auprès de l'éditeur");
   for (const x of r.extras) out.push(`${x.reason} (${x.points > 0 ? "+" : ""}${x.points} pts, extension « ${x.label} »)`);
   return out;
@@ -128,7 +131,7 @@ function reasons(r) {
 export function buyingWindow(r, s) {
   if (r.adapted) return "closed";
   if (r.x?.press?.length) return "check";
-  const big = r.format === "Webtoon" ? (r.s.fansNow ?? 0) >= s.windowFans : (r.s.wantToRead ?? 0) >= s.windowReaders;
+  const big = r.format !== "Book" ? (r.s.fansNow ?? 0) >= s.windowFans : (r.s.wantToRead ?? 0) >= s.windowReaders;
   if ((r.s.wikiViews ?? 0) >= s.windowViews || big) return "late";
   if (r.accel < s.preparePct / 100) return "early";
   return r.unknown && !r.spreading ? "open" : "closing";

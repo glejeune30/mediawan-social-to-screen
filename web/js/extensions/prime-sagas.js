@@ -18,7 +18,7 @@ export default {
     if (story.format === "Book" && (x.wdSeriesParts || 0) >= s.sagaBooks) {
       return { points: s.sagaPoints, reason: `Série de ${x.wdSeriesParts} tomes${x.wdSeries ? ` (${x.wdSeries})` : ""}` };
     }
-    if (story.format === "Webtoon" && (x.muChapters || 0) >= s.sagaChapters) {
+    if (story.format !== "Book" && (x.muChapters || 0) >= s.sagaChapters) {
       return { points: s.sagaPoints, reason: `${x.muChapters} chapitres${x.muCompleted ? ", série terminée" : ""}` };
     }
     return null;

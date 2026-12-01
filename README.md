@@ -57,6 +57,13 @@ by a small Python server (`server.py`, standard library only). In French, for th
   community and Wikipedia curves, the story's history, links to check the rights.
 - **Suivi**: the team's board (spotted, read, rights checked, proposed, dropped), with the rights
   status and notes of each story; exportable to share. The list exports to a spreadsheet.
+- **Twins**: the past adaptations each story resembles most when the radar would have flagged
+  them (format, genres, age, mainstream awareness, fan curve), with what happened to them; tested
+  on the bench (barely better than chance, so an explanation, not a forecast).
+- **Contact and format**: original publisher, foreign licensees, suggested screen format. A
+  printable **dossier** per story and a **note of the week** (5 stories to look at), as PDF.
+- **Confirmed alerts** ("Act now" two collections in a row) and **genres on screen** (how many
+  films and series adapted from books, manga and webtoons came out by genre, from Wikidata).
 - **Comparer**: up to 3 stories side by side. **Buying window** on every story (open, closing,
   already well known, deal reported?, too early, closed): a landmark for the team, not a score.
 - **Tests**: the backtest on four past adaptations and the false-alarm test.
@@ -68,7 +75,7 @@ by a small Python server (`server.py`, standard library only). In French, for th
   shows up in the settings by itself. Three examples are included. How-to: `web/README.md`.
 
 The browser recomputes the scores itself, so every setting changes the result at once. With the
-reference settings it gives exactly the Python results (same scores and statuses for the 105
+reference settings it gives exactly the Python results (same scores and statuses for the 231
 stories). Live sources: **AniList** (webtoon fans), **Open Library** (book readers),
 **Wikipedia** (mainstream gauge). Rights and potential (`scripts/run_enrich.py`): **Wikidata**
 (existing or announced adaptations, book series), **MangaUpdates** (foreign licences, chapters),
@@ -114,7 +121,10 @@ src/radar/
   indicators.py            momentum, alerts (backtest)
   config.py                paths and API keys (read from .env)
 scripts/run_watchlist.py   builds this week's watchlist from live public data (+ web/data/radar.json)
-scripts/run_enrich.py      rights, series, translations, trade press (src/radar/enrich.py)
+scripts/run_enrich.py      rights, series, translations, publishers, trade press (src/radar/enrich.py)
+scripts/build_twins.py     the past adaptations each story resembles, and their test on the bench
+scripts/run_genres.py      films and series adapted from books, manga and webtoons, by genre (Wikidata)
+collecte_quotidienne.bat   the whole chain, for a daily Windows task (see web/README.md)
 scripts/export_web_data.py writes web/data/radar.json, the data of the interface
 scripts/run_poc.py         collects data and runs the backtest
 scripts/run_control_test.py  false-alarm test on stories never adapted

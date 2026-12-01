@@ -13,13 +13,24 @@ function loadSettings() {
   } catch { return { ...DEFAULT_SETTINGS }; }
 }
 
+/** Gives each story the screen trend of its genres (for the extensions that use it). */
+function decorate(data) {
+  const gs = data.genresScreen?.genres || {};
+  const norm = (g) => ({ "Sci-Fi": "Science fiction", Mystery: "Thriller & mystery", Thriller: "Thriller & mystery" }[g] || g);
+  for (const st of data.stories) {
+    st._genresScreen = Object.fromEntries(st.genres.map((g) => [g, gs[norm(g)]]).filter(([, v]) => v));
+  }
+  return data;
+}
+
 export function createStore(data) {
+  decorate(data);
   const listeners = new Set();
   const state = {
     data,
     settings: loadSettings(),
     filters: { q: "", format: "all", statuses: new Set(["Act now", "Prepare", "Watch"]), genres: new Set(),
-               sort: "status", layout: "cards", yearMin: 0, followedOnly: false, windowOpen: false },
+               sort: "status", layout: "cards", yearMin: 0, followedOnly: false, windowOpen: false, confirmedOnly: false },
     compare: JSON.parse(sessionStorage.getItem("storyRadar.compare") || "[]"),   // up to 3 ids
     scored: [],
     suivi: {},            // story id -> { stage, rights, note, reason, followedStatus, updated }
@@ -59,7 +70,7 @@ export function createStore(data) {
       rescore(); emit("settings");
     },
     setFilters(patch) { Object.assign(state.filters, patch); emit("filters"); },
-    setData(d) { state.data = d; rescore(); emit("data"); },
+    setData(d) { state.data = decorate(d); rescore(); emit("data"); },
     find(id) { return state.scoredAll.find((r) => r.id === id); },
 
     /** Loads the board: from the local server if it runs, otherwise from this browser. */
@@ -113,6 +124,7 @@ export function filtered(state) {
     && (!f.yearMin || (r.year && r.year >= f.yearMin))
     && (!f.followedOnly || state.suivi[r.id])
     && (!f.windowOpen || r.window === "open")
+    && (!f.confirmedOnly || (r.status === "Act now" && (r.history || []).length >= 2 && r.history[r.history.length - 2][1] === "Act now"))
     && (!q || r.title.toLowerCase().includes(q) || r.author.toLowerCase().includes(q)));
   if (f.sort === "score") rows = [...rows].sort((a, b) => b.score - a.score);
   if (f.sort === "accel") rows = [...rows].sort((a, b) => b.accel - a.accel);

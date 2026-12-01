@@ -5,6 +5,7 @@ import { counts } from "../scoring.js";
 import { polarRadar, scatterMap } from "../charts.js";
 import { mountRadar3D } from "../radar3d.js";
 import { esc, icon, pill, cover, fmtDate, fmtLabel, windowBadge } from "../ui.js";
+import { confirmed } from "../insights.js";
 import { bindDots } from "./common.js";
 
 export const title = "Radar";
@@ -27,7 +28,8 @@ export function render(el, store, ctx) {
     <div class="eyebrow">Données du ${fmtDate(d.meta.snapshot)}</div>
     <h1>Le radar de la semaine</h1>
     <p class="lead">Les histoires qui accélèrent dans leur communauté alors que le grand public ne les connaît pas encore.</p>
-  </div></div>
+  </div>
+  <div class="head-actions"><a class="btn btn-dark" href="#/semaine">${icon("news", 16)} Note de la semaine</a></div></div>
 
   <div class="ctrl fade-in">
     <div class="gauges">
@@ -131,9 +133,9 @@ function events(state, store) {
     out.push({ date: f.updated.slice(0, 10), kind: "team", id, source: "équipe",
       html: `<b>${esc(r.title)}</b> : ${esc(STAGES.find((s) => s.id === f.stage)?.label || "suivie")}`, prio: 0, at: f.updated });
   }
-  for (const r of state.scored.filter((x) => x.status === "Act now").slice(0, 5)) {
+  for (const r of state.scored.filter((x) => x.status === "Act now").slice(0, 6)) {
     out.push({ date: snap, kind: "hot", id: r.id, source: "radar",
-      html: `Alerte : <b>${esc(r.title)}</b>, score ${r.score}`, prio: 2 });
+      html: confirmed(r) ? `Alerte confirmée : <b>${esc(r.title)}</b>, score ${r.score}` : `Alerte : <b>${esc(r.title)}</b>, score ${r.score}`, prio: confirmed(r) ? 1 : 2 });
   }
   return out.sort((a, b) => (b.at || b.date).localeCompare(a.at || a.date) || a.prio - b.prio)
     .map((e) => ({ ...e, when: day(e.date) }));

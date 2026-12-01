@@ -10,8 +10,9 @@ import international from "./potentiel-international.js";
 import bonusGenre from "./bonus-genre.js";
 import parutionRecente from "./parution-recente.js";
 import fanBase from "./base-de-fans.js";
+import genresRares from "./genres-rares.js";
 
-export const EXTENSIONS = [adequation, sagas, international, bonusGenre, parutionRecente, fanBase];
+export const EXTENSIONS = [adequation, sagas, international, genresRares, bonusGenre, parutionRecente, fanBase];
 
 /** Settings key of an extension's on/off switch. */
 export const extKey = (ext) => `ext_${ext.id}`;

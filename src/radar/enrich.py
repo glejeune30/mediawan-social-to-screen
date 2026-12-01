@@ -28,6 +28,7 @@ from radar.config import RAW, USER_AGENT
 HEADERS = {"User-Agent": USER_AGENT}
 ENRICH = RAW / "enrich.csv"
 PRESS = RAW / "press_headlines.csv"
+SYNOPSES = RAW / "synopses.csv"     # publishers' and fans' text: local only (see .gitignore)
 
 # Wikidata types of works that count as a screen adaptation (an announced project counts too)
 SCREEN = ("film", "television series", "television program", "web series", "anime",
@@ -77,13 +78,14 @@ def wikidata(articles: dict[str, str]) -> pd.DataFrame:
     qs = list(qid)
     for i in range(0, len(qs), 40):
         values = " ".join(f"wd:{q}" for q in qs[i:i + 40])
-        q = f"""SELECT ?work ?adapt ?adaptLabel ?typeLabel ?series ?seriesLabel
+        q = f"""SELECT ?work ?adapt ?adaptLabel ?typeLabel ?series ?seriesLabel ?pubLabel
                        (COUNT(DISTINCT ?part) AS ?parts) WHERE {{
           VALUES ?work {{ {values} }}
           OPTIONAL {{ ?adapt wdt:P144 ?work . ?adapt wdt:P31 ?type . }}
           OPTIONAL {{ ?work wdt:P179 ?series . OPTIONAL {{ ?part wdt:P179 ?series . }} }}
+          OPTIONAL {{ ?work wdt:P123 ?pub . }}
           SERVICE wikibase:label {{ bd:serviceParam wikibase:language "en". }}
-        }} GROUP BY ?work ?adapt ?adaptLabel ?typeLabel ?series ?seriesLabel"""
+        }} GROUP BY ?work ?adapt ?adaptLabel ?typeLabel ?series ?seriesLabel ?pubLabel"""
         r = _get("https://query.wikidata.org/sparql", params={"query": q, "format": "json"})
         r.raise_for_status()
         for b in r.json()["results"]["bindings"]:
@@ -91,8 +93,11 @@ def wikidata(articles: dict[str, str]) -> pd.DataFrame:
             sid = qid.get(item)
             if sid is None:
                 continue
-            row = rows.setdefault(sid, {"story_id": sid, "wd_item": item,
+            row = rows.setdefault(sid, {"story_id": sid, "wd_item": item, "publishers": set(),
                                         "adaptations": {}, "wd_series": None, "wd_series_parts": None})
+            pub = b.get("pubLabel", {}).get("value")
+            if pub and not re.fullmatch(r"Q\d+", pub):
+                row["publishers"].add(pub)
             t = b.get("typeLabel", {}).get("value", "").lower()
             if "adapt" in b and t and any(w in t for w in SCREEN) and not any(w in t for w in NOT_SCREEN):
                 label = b.get("adaptLabel", {}).get("value") or "?"
@@ -107,9 +112,10 @@ def wikidata(articles: dict[str, str]) -> pd.DataFrame:
         ad = r.pop("adaptations")
         r["wd_adapted"] = bool(ad)
         r["wd_adaptations"] = " | ".join(f"{k} ({v})" for k, v in list(ad.items())[:4]) or None
+        r["wd_publishers"] = ", ".join(sorted(r.pop("publishers"))) or None
         out.append(r)
     return pd.DataFrame(out, columns=["story_id", "wd_item", "wd_series", "wd_series_parts",
-                                      "wd_adapted", "wd_adaptations"])
+                                      "wd_adapted", "wd_adaptations", "wd_publishers"])
 
 
 # ---- MangaUpdates (webtoons) ------------------------------------------------------------------
@@ -137,14 +143,20 @@ def mangaupdates(webtoons: pd.DataFrame) -> pd.DataFrame:
         time.sleep(1.0)
         if best is None:
             continue
-        d = requests.get(f"https://api.mangaupdates.com/v1/series/{best['series_id']}",
-                         headers=HEADERS, timeout=40).json()
+        try:
+            d = requests.get(f"https://api.mangaupdates.com/v1/series/{best['series_id']}",
+                             headers=HEADERS, timeout=40).json()
+        except Exception as e:  # noqa: BLE001
+            print(f"   mangaupdates: {r.title}: {e}")
+            continue
         pubs = d.get("publishers") or []
         english = sorted({p["publisher_name"] for p in pubs if p.get("type") == "English"})
+        original = sorted({p["publisher_name"] for p in pubs if p.get("type") == "Original"})
         foreign = {p["publisher_name"] for p in pubs if p.get("type") not in ("Original", None)}
         rows.append({
             "story_id": r.story_id, "mu_url": d.get("url"),
             "mu_licensed_en": bool(d.get("licensed")), "mu_en_publishers": ", ".join(english) or None,
+            "mu_original_publishers": ", ".join(original) or None,
             "mu_foreign_publishers": len(foreign),
             "mu_completed": bool(d.get("completed")),
             "mu_chapters": pd.to_numeric(d.get("latest_chapter"), errors="coerce"),
@@ -152,7 +164,8 @@ def mangaupdates(webtoons: pd.DataFrame) -> pd.DataFrame:
         })
         time.sleep(1.0)
     return pd.DataFrame(rows, columns=["story_id", "mu_url", "mu_licensed_en", "mu_en_publishers",
-                                       "mu_foreign_publishers", "mu_completed", "mu_chapters", "mu_anime"])
+                                       "mu_original_publishers", "mu_foreign_publishers", "mu_completed",
+                                       "mu_chapters", "mu_anime"])
 
 
 # ---- Open Library (books) ---------------------------------------------------------------------
@@ -168,10 +181,31 @@ def translations(books: pd.DataFrame) -> pd.DataFrame:
             continue
         entries = js.get("entries", [])
         langs = {lang["key"] for e in entries for lang in e.get("languages", []) or []}
+        # the publishers of the editions, most frequent first (who to ask for the rights)
+        pubs = pd.Series([p.strip() for e in entries for p in (e.get("publishers") or []) if p.strip()])
+        top = pubs.value_counts().head(3).index.tolist() if len(pubs) else []
         rows.append({"story_id": r.story_id, "ol_editions": js.get("size", len(entries)),
-                     "ol_languages": len(langs)})
+                     "ol_languages": len(langs), "ol_publishers": ", ".join(top) or None})
         time.sleep(0.6)
-    return pd.DataFrame(rows, columns=["story_id", "ol_editions", "ol_languages"])
+    return pd.DataFrame(rows, columns=["story_id", "ol_editions", "ol_languages", "ol_publishers"])
+
+
+def book_synopses(books: pd.DataFrame) -> pd.DataFrame:
+    """Description of each book on Open Library (kept locally: publishers' text)."""
+    rows = []
+    for r in books.itertuples():
+        work = str(r.story_id).replace("ol-", "")
+        try:
+            js = requests.get(f"https://openlibrary.org/works/{work}.json", headers=HEADERS, timeout=(10, 25)).json()
+        except Exception:  # noqa: BLE001
+            continue
+        d = js.get("description")
+        d = d.get("value") if isinstance(d, dict) else d
+        if isinstance(d, str) and d.strip():
+            t = re.sub(r"\s+", " ", re.sub(r"\[.*?\]\(.*?\)|-{3,}.*", "", d, flags=re.S)).strip()
+            rows.append({"story_id": r.story_id, "synopsis": t if len(t) <= 600 else t[:600].rsplit(" ", 1)[0] + "…"})
+        time.sleep(0.4)
+    return pd.DataFrame(rows, columns=["story_id", "synopsis"])
 
 
 # ---- trade press ------------------------------------------------------------------------------
@@ -230,19 +264,24 @@ def enrich(stories: pd.DataFrame) -> pd.DataFrame:
     arts = {r.story_id: r.wiki_article for r in stories.itertuples() if isinstance(r.wiki_article, str)}
     print(f"   wikidata: {len(arts)} stories with a Wikipedia page", flush=True)
     wd = wikidata(arts)
-    web = stories[stories["format"] == "Webtoon"]
-    print(f"   mangaupdates: {len(web)} webtoons", flush=True)
+    web = stories[stories["format"] != "Book"]
+    print(f"   mangaupdates: {len(web)} webtoons and manga", flush=True)
     mu = mangaupdates(web)
     books = stories[stories["format"] == "Book"]
-    print(f"   open library: translations of {len(books)} books", flush=True)
+    print(f"   open library: translations and publishers of {len(books)} books", flush=True)
     tr = translations(books)
     press = press_matches(stories, collect_press())
     out = stories[["story_id"]].copy()
     for part in (wd, mu, tr, press):
         out = out.merge(part, on="story_id", how="left")
     out.to_csv(ENRICH, index=False)
+    # synopses of the books, added to those of AniList (local file, not in the repository)
+    syn = SYNOPSES
+    old = pd.read_csv(syn) if syn.exists() else pd.DataFrame(columns=["story_id", "synopsis"])
+    new = book_synopses(books[~books["story_id"].isin(set(old["story_id"]))])
+    pd.concat([old, new]).drop_duplicates("story_id", keep="last").to_csv(syn, index=False)
     print(f"   enrichment: {int(out['wd_adapted'].fillna(False).astype(bool).sum())} adaptations found "
-          f"on Wikidata, {int(out['mu_licensed_en'].fillna(False).astype(bool).sum())} webtoons "
+          f"on Wikidata, {int(out['mu_licensed_en'].fillna(False).astype(bool).sum())} series "
           f"licensed in English, {int(out['press_hits'].notna().sum())} stories in the press", flush=True)
     return out
 

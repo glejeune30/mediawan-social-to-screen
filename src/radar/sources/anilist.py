@@ -9,6 +9,7 @@ We only read public, aggregate data about series. No user data is collected.
 """
 from __future__ import annotations
 
+import re
 import time
 
 import pandas as pd
@@ -28,6 +29,8 @@ query ($page: Int, $perPage: Int, $country: CountryCode) {
       siteUrl
       status
       startDate { year month }
+      chapters
+      description(asHtml: false)
       genres
       popularity
       favourites
@@ -97,8 +100,19 @@ def _adaptation(media: dict) -> str | None:
     return found[0] if found else None
 
 
+def _clean_text(text: str | None, limit: int = 600) -> str | None:
+    """Plain text from an AniList description: no tags, no source notes, at most `limit` characters."""
+    if not text:
+        return None
+    t = re.sub(r"<[^>]+>", " ", text)
+    t = re.sub(r"\(Source:[^)]*\)", "", t, flags=re.I)
+    t = re.sub(r"\s+", " ", t).strip()
+    return t if len(t) <= limit else t[:limit].rsplit(" ", 1)[0] + "…"
+
+
 def trending_webtoons(n: int = 60, country: str = "KR") -> pd.DataFrame:
-    """The n series with the most activity right now on AniList (non-adult)."""
+    """The n series with the most activity right now on AniList (non-adult).
+    country: "KR" for webtoons (manhwa), "JP" for manga."""
     rows, page = [], 1
     while len(rows) < n:
         # always 50 per page: AniList pages are numbered for a fixed page size
@@ -121,6 +135,8 @@ def trending_webtoons(n: int = 60, country: str = "KR") -> pd.DataFrame:
                 "favourites": m["favourites"],
                 "trending": m["trending"],
                 "adaptation": _adaptation(m),
+                "start_month": (m.get("startDate") or {}).get("month"),
+                "synopsis": _clean_text(m.get("description")),
             })
         page += 1
     # the ranking can move between two pages: keep one line per series

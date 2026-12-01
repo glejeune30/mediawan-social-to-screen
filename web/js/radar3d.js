@@ -24,7 +24,7 @@ export function mountRadar3D(host, rows, { onOpen, animate = true } = {}) {
   // story positions on the plate, as on the 2D radar (angle from 12 o'clock, clockwise)
   const beacons = rows.map((r) => {
     const t = (hash(r.id) % 997) / 997;
-    const deg = (r.format === "Webtoon" ? 14 : 194) + t * 152;
+    const deg = (r.format !== "Book" ? 14 : 194) + t * 152;
     return { r, a: (deg * Math.PI) / 180, d: 0.08 + 0.92 * (1 - r.score / 100), st: STATUS[r.status] };
   });
 
@@ -95,15 +95,6 @@ export function mountRadar3D(host, rows, { onOpen, animate = true } = {}) {
       g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(sa) * G.R, Math.sin(sa) * G.R); g.stroke();
       g.restore();
     }
-    // sector labels, turning with the plate
-    for (const [label, ang] of [["LIVRES", (270 * Math.PI) / 180], ["WEBTOONS", (90 * Math.PI) / 180]]) {
-      const [u, w] = split(ang);
-      g.font = "700 12px 'Segoe UI', system-ui, sans-serif"; g.fillStyle = C.muted;
-      g.globalAlpha = 0.45 + 0.55 * (1 - (w + 1) / 2 * 0.6);
-      const lx = Math.max(48, Math.min(W - 48, G.cx + u * G.R * 1.12));
-      g.fillText(label, lx, G.cy + w * G.R * G.tilt * 1.12 + 4);
-      g.globalAlpha = 1;
-    }
     // beacons, back to front
     const pts = beacons.map((b) => ({ b, ...project(b, G) })).sort((p, q) => p.depth - q.depth);
     const pulse = reduce ? 0 : (Math.sin(now / 380) + 1) / 2;
@@ -129,6 +120,17 @@ export function mountRadar3D(host, rows, { onOpen, animate = true } = {}) {
       g.lineWidth = on ? 2.5 : 1.5; g.strokeStyle = on ? C.text : C.card; g.stroke();
       g.globalAlpha = 1;
       p.b.screen = { x: p.hx, y: p.hy, depth: p.depth };
+    }
+    // sector labels, turning with the plate: drawn last, on a halo, so the beacons never hide them
+    for (const [label, ang] of [["LIVRES", (270 * Math.PI) / 180], [rows.some((x) => x.format === "Manga") ? "WEBTOONS · MANGAS" : "WEBTOONS", (90 * Math.PI) / 180]]) {
+      const [u, w] = split(ang);
+      g.font = "700 12px 'Segoe UI', system-ui, sans-serif";
+      g.globalAlpha = 0.55 + 0.45 * (1 - (w + 1) / 2 * 0.6);
+      const lx = Math.max(70, Math.min(W - 70, G.cx + u * G.R * 1.12));
+      const ly = G.cy + w * G.R * G.tilt * 1.12 + 4;
+      g.lineJoin = "round"; g.lineWidth = 5; g.strokeStyle = C.card; g.strokeText(label, lx, ly);
+      g.fillStyle = C.muted; g.fillText(label, lx, ly);
+      g.globalAlpha = 1;
     }
     // centre
     g.beginPath(); g.arc(G.cx, G.cy, 4, 0, TAU); g.fillStyle = C.text; g.fill();

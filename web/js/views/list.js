@@ -2,6 +2,7 @@
 import { STATUSES, STATUS, STAGES, RIGHTS, WINDOWS, WINDOW } from "../config.js";
 import { filtered } from "../store.js";
 import { esc, icon, pill, cover, coverArt, fmtLabel, scoreBar, rightsBadge, windowBadge } from "../ui.js";
+import { confirmed } from "../insights.js";
 import { signalShort, mainstreamShort } from "./common.js";
 
 export const title = "Liste";
@@ -25,7 +26,7 @@ export function render(el, store, ctx) {
   <div class="head-actions"><button class="btn" id="f-csv">${icon("download", 16)} Exporter en tableur</button></div></div>
   <div class="toolbar">
     <div class="seg" id="f-format">
-      ${[["all", "Tout"], ["Book", "Livres"], ["Webtoon", "Webtoons"]].map(([v, l]) =>
+      ${[["all", "Tout"], ["Book", "Livres"], ["Webtoon", "Webtoons"], ["Manga", "Mangas"]].map(([v, l]) =>
         `<button data-v="${v}" class="${f.format === v ? "on" : ""}">${l}</button>`).join("")}
     </div>
     <div id="f-status" style="display:flex;gap:8px;flex-wrap:wrap">
@@ -37,6 +38,7 @@ export function render(el, store, ctx) {
       ${years.map((y) => `<option value="${y}" ${f.yearMin === y ? "selected" : ""}>${y ? `Parues depuis ${y}` : "Toutes les années"}</option>`).join("")}
     </select>
     <span class="chip ${f.windowOpen ? "on" : ""}" id="f-window" title="${esc(WINDOW.open.help)}"><i style="background:${WINDOW.open.color}"></i>Fenêtre ouverte</span>
+    <span class="chip ${f.confirmedOnly ? "on" : ""}" id="f-confirmed" title="Agir maintenant à deux collectes de suite">${icon("check", 14)} Confirmées</span>
     <span class="chip ${f.followedOnly ? "on" : ""}" id="f-followed">${icon("bookmark", 14)} Suivies</span>
     <select id="f-sort" aria-label="Trier">
       ${[["status", "Trier : statut puis score"], ["score", "Trier : score"], ["accel", "Trier : accélération"], ["title", "Trier : titre"]]
@@ -68,6 +70,7 @@ export function render(el, store, ctx) {
   el.querySelector("#f-year").onchange = (e) => store.setFilters({ yearMin: Number(e.target.value) });
   el.querySelector("#f-followed").onclick = () => store.setFilters({ followedOnly: !state.filters.followedOnly });
   el.querySelector("#f-window").onclick = () => store.setFilters({ windowOpen: !state.filters.windowOpen });
+  el.querySelector("#f-confirmed").onclick = () => store.setFilters({ confirmedOnly: !state.filters.confirmedOnly });
   el.querySelector("#f-csv").onclick = () => exportCsv(filtered(state), state.suivi);
   el.querySelectorAll("#f-status .chip").forEach((c) => { c.onclick = () => {
     const s = new Set(state.filters.statuses);
@@ -90,7 +93,7 @@ function followed(f) {
 function cards(rows, suivi) {
   return `<div class="cards">${rows.map((r) => `
     <button class="scard fade-in" data-open="${esc(r.id)}">
-      <div class="scard-cover">${coverArt(r)}${pill(r.status, true)}<div class="scard-score">${r.score}<small>/100</small></div></div>
+      <div class="scard-cover">${coverArt(r)}<span class="scard-pills">${pill(r.status, true)}${confirmed(r) ? `<span class="pill pill-sm confirmed">${icon("check", 11)}</span>` : ""}</span><div class="scard-score">${r.score}<small>/100</small></div></div>
       <div class="scard-body">
         <div class="scard-title">${esc(r.title)}</div>
         <div class="scard-meta">${esc(r.author || "Auteur inconnu")} · ${fmtLabel(r.format)}${r.year ? ` · ${r.year}` : ""}</div>

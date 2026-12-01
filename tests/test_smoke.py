@@ -95,6 +95,18 @@ def test_press_matches_need_title_and_deal_words():
     assert m["story_id"].tolist() == ["s1"] and int(m["press_hits"].iloc[0]) == 1
 
 
+def test_twins_prefer_same_format_genres_and_age():
+    """A romance book a year old is closer to another young romance book than to an old action webtoon."""
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import build_twins as bt
+    me = {"format": "Book", "genres": {"romance"}, "age": 12, "has_page": False, "views": 0, "traj": None}
+    book = {"format": "Book", "genres": {"romance", "young adult"}, "age": 18, "has_page": False, "views": 0, "traj": None}
+    web = {"format": "Webtoon", "genres": {"action", "fantasy"}, "age": 60, "has_page": True, "views": 20000, "traj": None}
+    s_book, why = bt.similarity(me, book)
+    s_web, _ = bt.similarity(me, web)
+    assert s_book > s_web and "même format" in why
+
+
 def test_web_server_serves_interface():
     """server.py serves the interface (JS as JavaScript, or browsers refuse the modules) and its data."""
     import json

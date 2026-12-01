@@ -1,0 +1,62 @@
+// Story Radar — what the team needs to decide: who holds the rights, which screen format suits the
+// story, how crowded its genre is on screen, and whether an alert is confirmed week after week.
+// Used by the story page, the dossier, the weekly note and the comparison.
+
+const norm = (g) => ({ "Sci-Fi": "Science fiction", Mystery: "Thriller & mystery", Thriller: "Thriller & mystery",
+  Psychological: "Thriller & mystery" }[g] || g);
+
+/** Who to contact: the original publisher first, then those who already bought foreign rights. */
+export function contact(r) {
+  const x = r.x || {};
+  const original = x.muOriginalPublishers || x.wdPublishers || x.olPublishers || null;
+  const foreign = r.format !== "Book" ? x.muEnPublishers : null;
+  const search = (who) => `https://www.google.com/search?q=${encodeURIComponent(`${who} film TV rights licensing "${r.title}"`)}`;
+  return {
+    original, foreign,
+    source: x.muOriginalPublishers ? "MangaUpdates" : x.wdPublishers ? "Wikidata" : x.olPublishers ? "Open Library" : null,
+    links: [original, foreign].filter(Boolean).map((who) => ({ who: who.split(",")[0].trim(), url: search(who.split(",")[0].trim()) })),
+    author: r.author || null,
+  };
+}
+
+/** Suggested screen format: a rule of thumb from the format, the genres and the length. */
+export function formatAdvice(r) {
+  const g = new Set(r.genres.map(norm));
+  const x = r.x || {};
+  const has = (...l) => l.some((k) => g.has(k));
+  if (r.format === "Manga") return { label: "Série d'animation", why: "manga : l'anime est le débouché naturel, avec des droits souvent gérés par l'éditeur japonais" };
+  if (r.format === "Webtoon") {
+    if (has("Romance", "Drama", "Slice of Life", "Comedy") && !has("Action"))
+      return { label: "Série en prises de vues réelles", why: "romance ou drame : le format des séries coréennes adaptées de webtoons" };
+    if (has("Horror", "Thriller & mystery", "Psychological"))
+      return { label: "Série courte en prises de vues réelles", why: "horreur ou thriller : des saisons courtes et tendues (Sweet Home)" };
+    return { label: "Série d'animation", why: "action et fantasy : des combats et des mondes plus simples à produire en animation (Solo Leveling)" };
+  }
+  if ((x.wdSeriesParts || 0) >= 3) return { label: "Série en plusieurs saisons", why: `une saga de ${x.wdSeriesParts} tomes nourrit plusieurs saisons` };
+  if (has("Romantasy", "Fantasy", "Science fiction")) return { label: "Série", why: "un univers riche à développer sur plusieurs épisodes" };
+  if (has("Thriller & mystery")) return { label: "Mini-série ou film", why: "une intrigue fermée, en un film ou une saison" };
+  if (has("Romance")) return { label: "Film ou mini-série", why: "une histoire d'amour qui tient en un film (It Ends with Us)" };
+  return { label: "Série ou film", why: "à décider à la lecture" };
+}
+
+/** How crowded each of the story's genres is on screen (Wikidata, scripts/run_genres.py). */
+export function genreScreen(r, data) {
+  const gs = data.genresScreen?.genres || {};
+  const out = [];
+  for (const g of new Set(r.genres.map(norm))) {
+    const v = gs[g];
+    if (v) out.push({ genre: g, ...v });
+  }
+  return out;
+}
+export const LEVELS = {
+  crowded: { label: "très adapté à l'écran", tone: "warn" },
+  common: { label: "courant à l'écran", tone: "info" },
+  rare: { label: "encore rare à l'écran", tone: "ok" },
+};
+
+/** An "Act now" alert is confirmed when the story was already "Act now" at the previous collection. */
+export function confirmed(r) {
+  const h = r.history || [];
+  return r.status === "Act now" && h.length >= 2 && h[h.length - 2][1] === "Act now";
+}

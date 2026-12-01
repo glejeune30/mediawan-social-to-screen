@@ -39,7 +39,7 @@ web/
 
 Le navigateur recalcule les scores lui-même : chaque réglage change le résultat tout de suite.
 Avec les réglages de référence, il retrouve exactement les résultats du pipeline Python
-(`src/radar/watchlist.py`) : mêmes scores et mêmes statuts pour les 105 histoires.
+(`src/radar/watchlist.py`) : mêmes scores et mêmes statuts pour les 231 histoires.
 
 ## Ajouter une idée : les extensions
 
@@ -115,6 +115,40 @@ Un réglage peut aussi être une liste de choix : `type: "chips"` (voir `adequat
 
 Pour une donnée qui n'existe pas encore (par exemple les vues YouTube), il faut l'ajouter à
 l'export : voir « Ajouter une donnée ».
+
+## Choisir et agir : jumeaux, contact, dossier, note de la semaine
+
+- **Jumeaux** (`scripts/build_twins.py`) : pour chaque histoire, les deux adaptations du banc de test qui
+  lui ressemblaient le plus au moment où le radar les aurait repérées (format, genres, âge depuis la
+  parution, notoriété Wikipedia, courbe de fans AniList sur 2 ans), avec ce qui leur est arrivé et la
+  source. Testés comme les règles (page Tests) : à peine mieux que le hasard, donc un moyen d'expliquer
+  une histoire, pas une prédiction.
+- **Contact et format** (`js/insights.js`) : l'éditeur d'origine (MangaUpdates, Wikidata, Open Library),
+  les éditeurs qui ont déjà acheté les droits en anglais, un lien de recherche sur leurs droits, et un
+  format d'écran conseillé (règle simple selon le format, les genres et la longueur).
+- **Dossier** (`#/dossier/<id>`, bouton « Dossier » de la fiche) : une page à imprimer ou enregistrer en
+  PDF pour un comité. **La semaine** (menu) : les 5 histoires à regarder, choisies parmi les fenêtres
+  d'achat ouvertes, puis les « Agir maintenant », puis le score.
+- **Alertes confirmées** : une histoire « Agir maintenant » qui l'était déjà à la collecte précédente
+  (pastille verte, filtre « Confirmées » dans la liste, journal de l'accueil).
+- **Genres à l'écran** (`scripts/run_genres.py`, page Méthode) : combien de films et séries adaptés
+  d'un livre, d'un manga ou d'un webtoon sont sortis ces 3 dernières années, par genre (Wikidata).
+  Extension « Genres encore rares à l'écran ».
+- **Mangas** : 60 mangas japonais en tendance sur AniList s'ajoutent aux 100 webtoons et aux livres.
+- Les **résumés** des histoires (AniList, Open Library) restent sur l'ordinateur qui a fait la collecte
+  (`web/data/synopses.json`, non envoyé sur GitHub : ce sont des textes d'éditeurs et de fans).
+
+## La collecte chaque matin
+
+`collecte_quotidienne.bat` lance toute la chaîne (collecte, enrichissement, jumeaux, genres,
+interface) et écrit un journal dans `%USERPROFILE%\.mediawan-radar\collecte.log`. Pour qu'il tourne
+tout seul chaque matin, créez une tâche Windows (une seule fois, dans PowerShell) :
+
+```powershell
+Register-ScheduledTask -TaskName "Story Radar - collecte" -Action (New-ScheduledTaskAction -Execute "cmd.exe" -Argument "/c `"`"$PWD\collecte_quotidienne.bat`"`"") -Trigger (New-ScheduledTaskTrigger -Daily -At 08:30) -Settings (New-ScheduledTaskSettingsSet -StartWhenAvailable)
+```
+
+(à lancer depuis le dossier du projet). Pour l'arrêter : `Unregister-ScheduledTask -TaskName "Story Radar - collecte"`.
 
 ## Les deux thèmes
 

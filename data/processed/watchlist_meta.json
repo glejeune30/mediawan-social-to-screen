@@ -1,15 +1,16 @@
 {
-  "snapshot": "2026-11-26",
-  "wikipedia_last_month": "October 2026",
-  "stories": 105,
-  "books": 55,
-  "webtoons": 50,
-  "with_wikipedia_page": 25,
+  "snapshot": "2026-12-01",
+  "wikipedia_last_month": "November 2026",
+  "stories": 231,
+  "books": 71,
+  "webtoons": 100,
+  "manga": 60,
+  "with_wikipedia_page": 84,
   "status_counts": {
-    "Watch": 54,
-    "Prepare": 30,
-    "Act now": 11,
-    "Already adapted": 10
+    "Watch": 94,
+    "Prepare": 62,
+    "Already adapted": 53,
+    "Act now": 22
   },
   "sources": [
     "AniList (webtoon fans)",

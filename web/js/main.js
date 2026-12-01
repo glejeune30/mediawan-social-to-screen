@@ -10,10 +10,12 @@ import * as tests from "./views/tests.js";
 import * as methode from "./views/method.js";
 import * as reglages from "./views/settings.js";
 import * as comparer from "./views/compare.js";
+import * as dossier from "./views/dossier.js";
+import * as semaine from "./views/semaine.js";
 
 // To add a page: write views/<name>.js with render(el, store, ctx), import it, add it here and in NAV.
 // ("comparer" is not in the menu: it opens from the comparison tray.)
-const VIEWS = { radar, liste, suivi, tests, methode, reglages, comparer };
+const VIEWS = { radar, liste, suivi, semaine, tests, methode, reglages, comparer, dossier };
 
 async function loadData() {
   const res = await fetch("data/radar.json", { cache: "no-store" });
@@ -21,11 +23,18 @@ async function loadData() {
   return res.json();
 }
 
-function route() { return (location.hash.replace(/^#\/?/, "").split("?")[0]) || "radar"; }
+/** #/<view>/<param> : the view, and an optional parameter (the story of a dossier). */
+function routeParts() {
+  const [id, ...rest] = location.hash.replace(/^#\/?/, "").split("?")[0].split("/");
+  return { id: id || "radar", param: decodeURIComponent(rest.join("/")) };
+}
+const route = () => routeParts().id;
 
 async function boot() {
   const store = createStore(await loadData());
   await store.loadSuivi();
+  // synopses: a separate file that only exists on the computers that collected the data
+  store.state.synopses = await fetch("data/synopses.json", { cache: "no-store" }).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
   window.__radar = store; // handy in the browser console
   const ctx = { openStory: (id) => openStory(store, id), navigate: (r) => { location.hash = `#/${r}`; } };
   const viewEl = document.getElementById("view");
@@ -39,7 +48,9 @@ async function boot() {
   };
 
   function show() {
-    const id = VIEWS[route()] ? route() : "radar";
+    const parts = routeParts();
+    const id = VIEWS[parts.id] ? parts.id : "radar";
+    ctx.param = parts.param;
     document.querySelectorAll("#nav a").forEach((a) => a.classList.toggle("on", a.dataset.route === id));
     hideTip();
     current = { id, api: VIEWS[id].render(viewEl, store, ctx) || null };

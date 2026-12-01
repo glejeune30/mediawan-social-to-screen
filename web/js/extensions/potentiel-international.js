@@ -18,7 +18,7 @@ export default {
     if (story.format === "Book" && (x.olLanguages || 0) >= s.intlLanguages) {
       return { points: s.intlPoints, reason: `Éditions en ${x.olLanguages} langues` };
     }
-    if (story.format === "Webtoon" && (x.muForeignPublishers || 0) >= s.intlPublishers) {
+    if (story.format !== "Book" && (x.muForeignPublishers || 0) >= s.intlPublishers) {
       return { points: s.intlPoints, reason: `${x.muForeignPublishers} éditeurs hors du pays d'origine` };
     }
     return null;
