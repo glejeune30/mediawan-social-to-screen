@@ -7,6 +7,10 @@ import { esc, icon, toast } from "../ui.js";
 
 export const title = "Réglages";
 
+// display options: kept when a preset is applied, ignored when telling which preset is on
+const DISPLAY = ["radarSweep", "theme", "radarView"];
+const display = (s) => Object.fromEntries(DISPLAY.map((k) => [k, s[k]]));
+
 export function render(el, store) {
   const s = store.state.settings;
   const data = store.state.data;
@@ -73,7 +77,7 @@ export function render(el, store) {
   el.querySelectorAll("[data-preset]").forEach((b) => { b.onclick = () => {
     const p = PRESETS.find((x) => x.id === b.dataset.preset);
     const cur = store.state.settings;
-    store.setSettings({ ...CORE_DEFAULTS, ...p.values, radarSweep: cur.radarSweep });
+    store.setSettings({ ...CORE_DEFAULTS, ...p.values, ...display(cur) });
     render(el, store);
     toast(`Profil « ${esc(p.label)} » appliqué`);
   }; });
@@ -139,7 +143,7 @@ function paint(input) {
 /** A preset is "on" when every core rule matches it (display options and extensions aside). */
 function isPreset(s, p) {
   return Object.entries({ ...CORE_DEFAULTS, ...p.values })
-    .every(([key, val]) => key === "radarSweep" || s[key] === val);
+    .every(([key, val]) => DISPLAY.includes(key) || s[key] === val);
 }
 
 function update(el, store) {

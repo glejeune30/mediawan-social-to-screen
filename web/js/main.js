@@ -48,8 +48,20 @@ async function boot() {
     comparer.tray(store);
   }
 
+  // theme: "control" (night) or "light"
+  const themeBtn = document.getElementById("theme-toggle");
+  const applyTheme = () => {
+    const t = store.state.settings.theme || "control";
+    document.documentElement.dataset.theme = t;
+    themeBtn.innerHTML = icon(t === "control" ? "sun" : "moon", 17);
+    themeBtn.title = t === "control" ? "Passer au thème clair" : "Passer au thème Salle de contrôle";
+  };
+  themeBtn.onclick = () => store.setSettings({ theme: store.state.settings.theme === "light" ? "control" : "light" });
+  applyTheme();
+
   store.subscribe((what) => {
     if (!current) return;
+    if (what === "settings") applyTheme();
     if (what === "compare") comparer.tray(store);
     if (what === "settings" && current.id === "reglages") { current.api?.update?.(); return; }
     if (what === "filters" && current.id !== "liste") return;

@@ -102,7 +102,7 @@ function firstTests(d) {
     <div class="legend" style="justify-content:flex-start">
       <span><i style="background:var(--coral)"></i>Alerte du radar</span>
       <span><i style="background:#fff;border:2.5px solid var(--plum);width:12px;height:12px"></i>Première page Wikipedia</span>
-      <span><i style="background:var(--ink)"></i>Contrat d'adaptation annoncé</span>
+      <span><i style="background:var(--text)"></i>Contrat d'adaptation annoncé</span>
     </div>
   </section>
   <section class="card fade-in">

@@ -5,6 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Story Radar · Mediawan × Albert School</title>
   <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+  <script>
+    // apply the saved theme before the page is drawn (no flash of the other theme)
+    try { document.documentElement.dataset.theme =
+      (JSON.parse(localStorage.getItem("storyRadar.settings.v1") || "{}").theme) || "control"; } catch (e) {}
+  </script>
   <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
@@ -31,6 +36,7 @@
         </label>
         <div class="topbar-right">
           <span class="snapshot" id="snapshot"></span>
+          <button class="btn btn-icon" id="theme-toggle" type="button" title="Changer de thème" aria-label="Changer de thème"></button>
           <button class="btn" id="refresh" type="button" title="Récupérer les données de la semaine"><span class="btn-label">Rafraîchir les données</span></button>
         </div>
       </header>

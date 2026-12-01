@@ -30,6 +30,7 @@ web/
     scoring.js            le calcul du score et du statut (le même qu'en Python)
     store.js              l'état de l'appli : données, réglages (gardés dans le navigateur), filtres
     charts.js             les graphiques en SVG (radar, carte, courbes, frise des tests)
+    radar3d.js            le radar en 3D (canvas) : une balise par histoire, on le fait tourner à la souris
     ui.js                 petits outils : icônes, pastilles de statut, couvertures, formats
     main.js               démarrage, menu, navigation entre les pages
     views/                une page = un fichier (radar, list, suivi, tests, method, settings, drawer)
@@ -114,6 +115,13 @@ Un réglage peut aussi être une liste de choix : `type: "chips"` (voir `adequat
 
 Pour une donnée qui n'existe pas encore (par exemple les vues YouTube), il faut l'ajouter à
 l'export : voir « Ajouter une donnée ».
+
+## Les deux thèmes
+
+« Salle de contrôle » (sombre, par défaut) et « Clair » : le bouton soleil / lune de la barre du
+haut, ou Réglages › Affichage. Toutes les couleurs passent par des variables CSS au début de
+`css/app.css` : le thème sombre ne fait que les redéfinir (`:root[data-theme="control"]`). Pour
+ajouter une couleur, utilisez une variable, pas une valeur en dur.
 
 ## Le suivi de l'équipe
 

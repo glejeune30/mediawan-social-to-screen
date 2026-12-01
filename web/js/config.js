@@ -33,7 +33,7 @@ export const CORE_DEFAULTS = {
   spreadGrowthPct: 25, spreadPageAgeMonths: 12,
   showBooks: true, showWebtoons: true, hideAdapted: true,
   minFans: 0, minReaders: 0,
-  radarSweep: true,
+  radarSweep: true, theme: "control", radarView: "3d",
   // buying window: above these sizes a story is already well known, its rights likely expensive
   windowFans: 50000, windowReaders: 1000, windowViews: 30000,
 };
@@ -111,7 +111,10 @@ export const SETTINGS_SCHEMA = [
     options: [[10000, "10 000 vues / mois"], [30000, "30 000 vues / mois"], [100000, "100 000 vues / mois"]],
     help: "Vues Wikipedia en anglais. La fenêtre est un repère pour l'équipe : elle ne change pas le score." },
 
-  { group: "Affichage", key: "radarSweep", type: "toggle", label: "Animation du radar" },
+  { group: "Affichage", key: "theme", type: "select", label: "Thème",
+    options: [["control", "Salle de contrôle (sombre)"], ["light", "Clair"]] },
+  { group: "Affichage", key: "radarSweep", type: "toggle", label: "Animation du radar",
+    help: "Balayage, rotation lente du radar 3D et pulsation des alertes." },
 ];
 
 // A preset changes the core rules only (extensions keep their state). Missing keys = CORE_DEFAULTS.

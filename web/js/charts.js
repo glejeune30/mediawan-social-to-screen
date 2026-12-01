@@ -3,7 +3,7 @@ import { STATUS, PALETTE } from "./config.js";
 import { awareness, k } from "./scoring.js";
 import { esc, nf, fmtMonths } from "./ui.js";
 
-const hash = (s) => { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
+export const hash = (s) => { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
 const niceStep = (max, n = 4) => {
   const raw = max / n; const p = 10 ** Math.floor(Math.log10(raw || 1));
   return [1, 2, 2.5, 5, 10].map((m) => m * p).find((s) => s >= raw) || p * 10;
@@ -29,12 +29,12 @@ export function polarRadar(rows, { sweep = true } = {}) {
     const big = r.status === "Act now";
     return `<g class="dot${big ? " dot-hot" : ""}" data-id="${esc(r.id)}" transform="translate(${x.toFixed(1)},${y.toFixed(1)})">
       ${big ? `<circle r="15" class="pulse" fill="${st.color}"/>` : ""}
-      <circle r="${big ? 8 : 6}" fill="${st.color}" stroke="#fff" stroke-width="2"/></g>`;
+      <circle r="${big ? 8 : 6}" fill="${st.color}" style="stroke:var(--card)" stroke-width="2"/></g>`;
   }).join("");
   return `<svg class="polar" viewBox="0 0 ${S} ${S}" role="img" aria-label="Radar des histoires">
     <defs>
       <radialGradient id="polar-bg" cx="50%" cy="50%" r="50%">
-        <stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#F4F1FA"/></radialGradient>
+        <stop offset="0" style="stop-color:var(--card)"/><stop offset="1" style="stop-color:var(--surface-2)"/></radialGradient>
       <linearGradient id="polar-sweep" x1="0" y1="0" x2="1" y2="0.4">
         <stop offset="0" stop-color="${PALETTE.coral}" stop-opacity=".30"/>
         <stop offset="1" stop-color="${PALETTE.coral}" stop-opacity="0"/></linearGradient>
@@ -47,7 +47,7 @@ export function polarRadar(rows, { sweep = true } = {}) {
     <text x="${cx - R * 0.72}" y="${cy - R * 0.92}" class="half-label" text-anchor="middle">LIVRES</text>
     <text x="${cx + R * 0.72}" y="${cy - R * 0.92}" class="half-label" text-anchor="middle">WEBTOONS</text>
     ${dots}
-    <circle cx="${cx}" cy="${cy}" r="5" fill="${PALETTE.ink}"/>
+    <circle cx="${cx}" cy="${cy}" r="5" style="fill:var(--text)"/>
   </svg>`;
 }
 
@@ -70,7 +70,7 @@ export function scatterMap(rows, settings) {
   const pts = [...rows].sort((a, b) => a.score - b.score).map((r) => {
     const st = STATUS[r.status];
     return `<circle class="mdot" data-id="${esc(r.id)}" cx="${X(xv(r)).toFixed(1)}" cy="${Y(100 * r.accel).toFixed(1)}"
-      r="${r.status === "Act now" ? 8 : 6}" fill="${st.color}" stroke="#fff" stroke-width="1.6"/>`;
+      r="${r.status === "Act now" ? 8 : 6}" fill="${st.color}" style="stroke:var(--card)" stroke-width="1.6"/>`;
   }).join("");
   return `<svg class="map" viewBox="0 0 ${W} ${H}" role="img" aria-label="Carte accélération et notoriété">
     <rect x="${X(0)}" y="${T}" width="${X(25) - X(0)}" height="${ph}" class="band-nopage"/>
@@ -104,7 +104,7 @@ export function lineChart(points, { color = PALETTE.coral, label = "" } = {}) {
       <text x="${L - 8}" y="${Y(v) + 4}" class="tick" text-anchor="end">${k(v)}</text>`).join("")}
     <path d="${area}" fill="${color}" opacity=".10"/>
     <path d="${path}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linejoin="round"/>
-    ${points.map((p, i) => `<circle cx="${X(xs[i])}" cy="${Y(p[1])}" r="4" fill="${color}" stroke="#fff" stroke-width="1.5"><title>${months[i]} : ${nf.format(p[1])}</title></circle>
+    ${points.map((p, i) => `<circle cx="${X(xs[i])}" cy="${Y(p[1])}" r="4" fill="${color}" style="stroke:var(--card)" stroke-width="1.5"><title>${months[i]} : ${nf.format(p[1])}</title></circle>
       <text x="${X(xs[i])}" y="${H - 8}" class="tick" text-anchor="middle">${months[i]}</text>`).join("")}
   </svg>`;
 }
@@ -142,8 +142,8 @@ export function timeline(rows) {
     return `<text x="${L - 18}" y="${y + 5}" class="tl-title" text-anchor="end">${esc(r.title)}</text>
       ${r.radar_alert ? `<line x1="${X(r.radar_alert)}" x2="${X(r.announcement_date)}" y1="${y}" y2="${y}" class="tl-span"/>
         <circle cx="${X(r.radar_alert)}" cy="${y}" r="9" fill="${PALETTE.coral}"><title>Alerte : ${esc(r.radar_alert)}</title></circle>` : ""}
-      ${r.first_wikipedia_page ? `<circle cx="${X(r.first_wikipedia_page)}" cy="${y}" r="10" fill="#fff" stroke="${PALETTE.plum}" stroke-width="3"><title>Première page Wikipedia : ${esc(r.first_wikipedia_page)}</title></circle>` : ""}
-      <circle cx="${X(r.announcement_date)}" cy="${y}" r="9" fill="${PALETTE.ink}"><title>Contrat : ${esc(r.announcement_date)}</title></circle>
+      ${r.first_wikipedia_page ? `<circle cx="${X(r.first_wikipedia_page)}" cy="${y}" r="10" style="fill:var(--card)" stroke="${PALETTE.plum}" stroke-width="3"><title>Première page Wikipedia : ${esc(r.first_wikipedia_page)}</title></circle>` : ""}
+      <circle cx="${X(r.announcement_date)}" cy="${y}" r="9" style="fill:var(--text)"><title>Contrat : ${esc(r.announcement_date)}</title></circle>
       <text x="${W - Rm + 18}" y="${y + 5}" class="${hit ? "tl-lead" : "tl-miss"}">${hit ? `${fmtMonths(r.lead_months)} mois d'avance` : "Raté : croissance lente"}</text>`;
   }).join("");
   return `<svg class="timeline" viewBox="0 0 ${W} ${H}" role="img" aria-label="Alertes du radar et contrats">

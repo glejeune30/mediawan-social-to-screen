@@ -46,9 +46,10 @@ each one a weekly emergence score and a status: **Watch**, **Prepare** or **Act 
 A web interface in plain HTML, CSS and JavaScript (`web/`, no framework, no build step), served
 by a small Python server (`server.py`, standard library only). In French, for the team.
 
-- **Radar**: this week's key numbers, the polar radar (books on the left, webtoons on the right,
-  the closer to the centre the higher the score), the strongest signals, and a map of community
-  acceleration against mainstream awareness.
+- **Radar** ("control room" theme by default, light theme one click away): three gauges, the
+  radar in **3D** (one beacon per story, as high as its score, turned with the mouse), as a flat
+  plan or as a map of community acceleration against mainstream awareness, an event log, and the
+  five strongest signals.
 - **Liste**: every story with its cover, status, score and reason, filterable by keyword, format,
   status and genre, as cards or as a table.
 - **Story page** (opens on the side): what to do, why, where the score comes from, **rights and
