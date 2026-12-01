@@ -1,6 +1,6 @@
 """AniList GraphQL API (public, no key needed, about 30 requests per minute).
 
-Role in the radar: live *community* signal for webtoons / manhwa.
+Role in the radar: live *community* signal for webtoons (manhwa), manga, manhua and web novels.
 - `popularity` = number of AniList users who put the series on their list (a fan community).
 - AniList keeps a daily snapshot of it, so we can compare today with 30, 60, 90, 180 days ago.
 - `relations` tell us whether an anime adaptation is already listed (= rights probably gone).
@@ -21,10 +21,12 @@ ENDPOINT = "https://graphql.anilist.co"
 PAUSE = 2.2  # seconds between calls, to stay under the public rate limit
 
 LIST_QUERY = """
-query ($page: Int, $perPage: Int, $country: CountryCode) {
+query ($page: Int, $perPage: Int, $country: CountryCode, $formats: [MediaFormat]) {
   Page(page: $page, perPage: $perPage) {
-    media(type: MANGA, countryOfOrigin: $country, isAdult: false, sort: TRENDING_DESC) {
+    media(type: MANGA, countryOfOrigin: $country, format_in: $formats, isAdult: false, sort: TRENDING_DESC) {
       id
+      format
+      countryOfOrigin
       title { romaji english }
       siteUrl
       status
@@ -36,6 +38,7 @@ query ($page: Int, $perPage: Int, $country: CountryCode) {
       favourites
       trending
       averageScore
+      stats { statusDistribution { status amount } }
       coverImage { large }
       staff(perPage: 3, sort: RELEVANCE) { edges { role node { name { full } } } }
       relations { edges { relationType node { type format status startDate { year } } } }
@@ -60,9 +63,15 @@ query ($ids: [Int], $gt: Int, $lt: Int, $page: Int) {
 
 def _post(query: str, variables: dict, retries: int = 4) -> dict:
     for attempt in range(retries):
-        r = requests.post(ENDPOINT, json={"query": query, "variables": variables},
-                          headers={"User-Agent": USER_AGENT, "Accept": "application/json"},
-                          timeout=40)
+        try:
+            r = requests.post(ENDPOINT, json={"query": query, "variables": variables},
+                              headers={"User-Agent": USER_AGENT, "Accept": "application/json"},
+                              timeout=40)
+        except requests.ConnectionError:   # a short network cut: wait and try again
+            if attempt == retries - 1:
+                raise
+            time.sleep(15 * (attempt + 1))
+            continue
         if r.status_code == 429:
             time.sleep(int(r.headers.get("Retry-After", 30)) + 1)
             continue
@@ -110,17 +119,22 @@ def _clean_text(text: str | None, limit: int = 600) -> str | None:
     return t if len(t) <= limit else t[:limit].rsplit(" ", 1)[0] + "…"
 
 
-def trending_webtoons(n: int = 60, country: str = "KR") -> pd.DataFrame:
+def trending_webtoons(n: int = 60, country: str | None = "KR", formats=("MANGA",)) -> pd.DataFrame:
     """The n series with the most activity right now on AniList (non-adult).
-    country: "KR" for webtoons (manhwa), "JP" for manga."""
+    country: "KR" for webtoons (manhwa), "JP" for manga, "CN" for manhua, None for all.
+    formats: ("MANGA",) for comics, ("NOVEL",) for light novels and web novels."""
     rows, page = [], 1
     while len(rows) < n:
         # always 50 per page: AniList pages are numbered for a fixed page size
-        data = _post(LIST_QUERY, {"page": page, "perPage": 50, "country": country})
+        variables = {"page": page, "perPage": 50, "formats": list(formats)}
+        if country:   # AniList reads an explicit null as "no country": leave the filter out instead
+            variables["country"] = country
+        data = _post(LIST_QUERY, variables)
         media = data["Page"]["media"]
         if not media:
             break
         for m in media:
+            reading = {s["status"]: s["amount"] for s in ((m.get("stats") or {}).get("statusDistribution") or [])}
             rows.append({
                 "source_id": m["id"],
                 "title": m["title"]["english"] or m["title"]["romaji"],
@@ -134,6 +148,9 @@ def trending_webtoons(n: int = 60, country: str = "KR") -> pd.DataFrame:
                 "fans_now": m["popularity"],
                 "favourites": m["favourites"],
                 "trending": m["trending"],
+                "avg_score": m.get("averageScore"),             # 0-100, readers' average rating
+                "reading_now": reading.get("CURRENT"),           # fans reading it right now
+                "country": m.get("countryOfOrigin"),
                 "adaptation": _adaptation(m),
                 "start_month": (m.get("startDate") or {}).get("month"),
                 "synopsis": _clean_text(m.get("description")),

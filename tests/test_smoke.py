@@ -63,6 +63,53 @@ def test_watchlist_status_rules():
     assert out["score"].between(0, 100).all()
 
 
+def test_act_now_needs_a_lasting_acceleration():
+    """Option (off by default): 'Act now' needs the top 10 % of growth in 3 of the last 4 months; a
+    story that only spikes this month stays in 'Prepare'."""
+    import radar.watchlist as wlm
+    from radar.watchlist import score
+    wlm.SUSTAIN_MONTHS = 3
+    n = 20
+    grow = np.linspace(0.0, 0.19, n)
+    df = pd.DataFrame({
+        "story_id": [f"s{i}" for i in range(n)], "format": ["Webtoon"] * n,
+        "accel_signal": grow, "activity_now": np.linspace(1, 20, n), "growth_90d": grow,
+        "fans_now": [5000] * n, "fans_m1": [5000] * n, "fans_m2": [5000] * n, "fans_m3": [5000] * n,
+        # s19 tops the growth ranking now only; s18 was on top the 3 previous months
+        "growth_m1": grow.copy(), "growth_m2": grow.copy(), "growth_m3": grow.copy(),
+        "wiki_views_month": [np.nan] * n, "wiki_momentum": [np.nan] * n,
+        "wiki_page_age_months": [np.nan] * n, "wiki_adapted": [False] * n, "adaptation": [None] * n,
+        "last_24h": [0] * n, "previous_days_avg": [0] * n})
+    for c in ("growth_m1", "growth_m2", "growth_m3"):
+        df.loc[19, c] = 0.0                    # s19: a one-month spike
+    try:
+        out = score(df).set_index("story_id")
+    finally:
+        wlm.SUSTAIN_MONTHS = 0
+    assert out.loc["s19", "hot_months"] == 1 and out.loc["s19", "status"] == "Prepare"
+    assert out.loc["s18", "hot_months"] >= 3 and out.loc["s18", "status"] == "Act now"
+    assert score(df).set_index("story_id").loc["s19", "status"] == "Act now"   # default: one month is enough
+
+
+def test_priority_needs_act_now_and_a_big_community():
+    """'Priority' = 'Act now' with more fans than half of the format's stories (1,000 fans or more)."""
+    from radar.watchlist import score
+    n = 10
+    df = pd.DataFrame({
+        "story_id": [f"s{i}" for i in range(n)], "format": ["Manga"] * n,
+        "accel_signal": np.linspace(0.0, 0.2, n), "activity_now": np.linspace(1, 10, n),
+        "fans_now": [2000, 3000, 4000, 5000, 6000, 7000, 8000, 9000, 1500, 90000],
+        "growth_90d": np.linspace(0.0, 0.2, n), "wiki_views_month": [np.nan] * n,
+        "wiki_momentum": [np.nan] * n, "wiki_page_age_months": [np.nan] * n,
+        "wiki_adapted": [False] * n, "adaptation": [None] * n, "last_24h": [0] * n, "previous_days_avg": [0] * n})
+    out = score(df).set_index("story_id")
+    assert out.loc["s9", "status"] == "Act now" and out.loc["s9", "priority"]          # 90,000 fans
+    df.loc[9, "fans_now"] = 1200                                                       # now a small community
+    out = score(df).set_index("story_id")
+    assert out.loc["s9", "status"] == "Act now" and not out.loc["s9", "priority"]
+    assert not out.loc[out["status"] != "Act now", "priority"].any()
+
+
 def test_bench_double_confirmation_needs_two_sources():
     """The bench's 'double' rule fires only when two sources light up within 3 months, while the
     mainstream still ignores the story; 'community' fires on one source."""
@@ -105,6 +152,63 @@ def test_twins_prefer_same_format_genres_and_age():
     s_book, why = bt.similarity(me, book)
     s_web, _ = bt.similarity(me, web)
     assert s_book > s_web and "même format" in why
+
+
+def test_new_formats_wikipedia_matching():
+    """Manhua and web novels: their own page is recognised, and so is the page of their adaptation."""
+    from types import SimpleNamespace
+    from radar.watchlist import _valid, is_screen_adaptation
+    novel = SimpleNamespace(title="Omniscient Reader", author="Sing Shong", format="Novel", year=2018)
+    assert _valid({"title": "Omniscient Reader", "description": "south korean web novel",
+                   "disambiguation": False}, novel)
+    assert is_screen_adaptation("2024 chinese television series", "Tian Guan", "Manhua")
+    assert not is_screen_adaptation("chinese manhua series", "Tian Guan", "Manhua")
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import build_twins as bt
+    assert bt.format_closeness("Manhua", "Webtoon") == 0.7 and bt.format_closeness("Novel", "Book") == 0.7
+    assert bt.format_closeness("Book", "Manga") == 0.0
+
+
+def test_wikipedia_cache_keeps_last_answer_when_refused():
+    """When Wikipedia refuses our requests, a story keeps its last known page instead of losing it."""
+    import tempfile
+    import radar.watchlist as wlm
+    from radar.sources import wikipedia as wp
+    saved = (wlm.MATCHES, wp.page_info, wp.search_pages)
+    wlm.MATCHES = Path(tempfile.mkdtemp()) / "matches.csv"
+    pd.DataFrame({"story_id": ["s1"], "wiki_article": ["Omniscient Reader"],
+                  "wiki_description": ["south korean web novel"], "wiki_adapted": [False],
+                  "checked": [pd.Timestamp.today().date().isoformat()]}).to_csv(wlm.MATCHES, index=False)
+
+    def refuse(*args, **kwargs):
+        raise RuntimeError("429 Too Many Requests")
+    wp.page_info = wp.search_pages = refuse
+    try:
+        stories = pd.DataFrame({"story_id": ["s1", "s2"], "title": ["Omniscient Reader", "A New Story"],
+                                "author": ["Sing Shong", "Someone"], "format": ["Novel", "Novel"],
+                                "year": [2018, 2025]})
+        out = wlm.resolve_wikipedia(stories, use_cache=True).set_index("story_id")
+    finally:
+        wlm.MATCHES, wp.page_info, wp.search_pages = saved
+    assert out.loc["s1", "wiki_article"] == "Omniscient Reader"
+    assert pd.isna(out.loc["s2", "wiki_article"])
+
+
+def test_large_bench_rules():
+    """The large bench's variants only ever narrow the live rule, except 'sustained' and 'no_filter'."""
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import run_bench_large as bl
+    df = pd.DataFrame({
+        "hot": [True, True, True, False], "unaware": [True, True, False, True],
+        "score": [80, 60, 90, 90], "reading_share": [0.6, 0.6, 0.6, 0.6], "read_med": [0.5] * 4,
+        "hot_count": [3, 1, 3, 3], "hot_abs2": [False] * 4, "fans": [5000] * 4, "fans_med": [4000] * 4})
+    r = bl.apply_rules(df)
+    assert r["live"].tolist() == [True, True, False, False]
+    assert r["quality"].tolist() == [True, False, False, False]           # score 60 < 75
+    assert r["sustained"].tolist() == [True, False, False, True]          # 3 hot months of the last 4
+    assert r["no_filter"].tolist() == [True, True, True, False]
+    for rule in ("quality", "engaged", "big"):
+        assert not (r[rule] & ~r["live"]).any()
 
 
 def test_web_server_serves_interface():

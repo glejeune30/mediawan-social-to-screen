@@ -1,8 +1,9 @@
 // View: the note of the week, the five stories to look at now, ready to print or send as PDF.
-// Chosen among the stories not yet adapted: buying window open first, then "Act now", then score.
+// Chosen among the stories not yet adapted: buying window open first, then priority alerts, then
+// "Act now", then score.
 import { STATUS, WINDOW } from "../config.js";
 import { esc, icon, pill, cover, fmtLabel, fmtDate } from "../ui.js";
-import { contact, formatAdvice, confirmed } from "../insights.js";
+import { contact, formatAdvice, confirmed, priorityPill } from "../insights.js";
 
 export const title = "La semaine";
 
@@ -11,6 +12,7 @@ const RANK = { open: 0, closing: 1, early: 2, late: 3, check: 4, closed: 5 };
 export function pickOfTheWeek(state, n = 5) {
   return state.scored.filter((r) => r.status !== "Already adapted")
     .sort((a, b) => (RANK[a.window] ?? 9) - (RANK[b.window] ?? 9)
+      || (b.priority - a.priority)
       || (a.status === "Act now" ? 0 : 1) - (b.status === "Act now" ? 0 : 1) || b.score - a.score)
     .slice(0, n);
 }
@@ -50,7 +52,7 @@ export function render(el, store, ctx) {
         <div class="pick-main">
           <div class="pick-title"><a href="#/dossier/${encodeURIComponent(r.id)}">${esc(r.title)}</a>
             <span class="muted">· ${esc(r.author || "")} · ${fmtLabel(r.format)}${r.year ? ` · ${r.year}` : ""}</span></div>
-          <div class="doc-pills">${pill(r.status, true)}${confirmed(r) ? `<span class="pill pill-sm confirmed">confirmée</span>` : ""}
+          <div class="doc-pills">${pill(r.status, true)}${priorityPill(r)}${confirmed(r) ? `<span class="pill pill-sm confirmed">confirmée</span>` : ""}
             ${WINDOW[r.window] ? `<span class="pill pill-sm" style="--pill:${WINDOW[r.window].color};--pill-text:${WINDOW[r.window].text}">${esc(WINDOW[r.window].label)}</span>` : ""}
             <span class="pill pill-sm" style="--pill:var(--lilac);--pill-text:var(--text)">score ${r.score}</span></div>
           ${syn ? `<p class="pick-syn">${esc(syn.length > 260 ? syn.slice(0, 260).replace(/\s\S*$/, "") + "…" : syn)}</p>` : ""}

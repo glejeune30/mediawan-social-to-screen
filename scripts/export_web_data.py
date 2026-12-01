@@ -87,6 +87,12 @@ def bench() -> dict | None:
             "results": [{k: clean(v) for k, v in row.items()} for row in res[cols].to_dict("records")]}
 
 
+def bench_large() -> dict | None:
+    """The large test bench (scripts/run_bench_large.py): its summary, per rule and per format."""
+    path = PROCESSED / "bench_large_summary.json"
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+
+
 def main() -> None:
     raw = pd.read_csv(RAW / "watchlist_raw.csv").drop_duplicates("story_id")
     raw["adaptation"] = raw["adaptation"].where(raw["adaptation"].notna(), None)
@@ -107,6 +113,7 @@ def main() -> None:
             "title": r.title,
             "author": r.author if isinstance(r.author, str) else "",
             "format": r.format,
+            "country": clean(getattr(r, "country", None)),
             "year": None if pd.isna(r.year) else int(r.year),
             "genres": [g.strip() for g in str(r.genres).split(",") if g.strip() and str(r.genres) != "nan"],
             "cover": r.cover_url if isinstance(r.cover_url, str) else None,
@@ -115,7 +122,8 @@ def main() -> None:
             "wikiUrl": f"https://en.wikipedia.org/wiki/{wiki.replace(' ', '_')}" if wiki else None,
             "adapted": p["status"] == "Already adapted",
             "adaptation": p["adaptation"] if isinstance(p["adaptation"], str) else None,
-            "s": {k: clean(getattr(r, c)) for k, c in [
+            "s": {k: clean(getattr(r, c, None)) for k, c in [
+                ("avgScore", "avg_score"), ("readingNow", "reading_now"),
                 ("growth90d", "growth_90d"), ("fansNow", "fans_now"), ("trending", "trending"),
                 ("accelSignal", "accel_signal"), ("activityNow", "activity_now"),
                 ("last24h", "last_24h"), ("prevDaysAvg", "previous_days_avg"),
@@ -123,7 +131,11 @@ def main() -> None:
                 ("wikiViews", "wiki_views_month"), ("wikiMomentum", "wiki_momentum"),
                 ("wikiAgeMonths", "wiki_page_age_months")]},
             "py": {"score": clean(p["score"]), "status": p["status"], "accel": clean(p["accel"]),
-                   "unaware": clean(p["unaware"]), "spreading": clean(p["spreading"])},
+                   "unaware": clean(p["unaware"]), "spreading": clean(p["spreading"]),
+                   "priority": bool(p.get("priority", False))},
+            # fan growth percentile in its format now, 1, 2 and 3 months ago (does it last?)
+            "gpct": ([clean(p.get(f"gpct_{i}")) for i in range(4)]
+                     if r.format != "Book" and "gpct_0" in p else None),
             # what the buzz does not tell: rights, series, reach (src/radar/enrich.py)
             "x": enrichment(r),
             "history": history.get(r.story_id, []),
@@ -152,6 +164,7 @@ def main() -> None:
             "verdict", "deal", "source_url"]].to_dict("records")],
         "summary": json.loads((PROCESSED / "backtest_summary.json").read_text(encoding="utf-8")),
         "bench": bench(),
+        "benchLarge": bench_large(),
         "twinsTest": twins.get("test"),
         "genresScreen": (json.loads((PROCESSED / "genres_screen.json").read_text(encoding="utf-8"))
                          if (PROCESSED / "genres_screen.json").exists() else None),

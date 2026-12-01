@@ -1,6 +1,7 @@
 // Story Radar — scoring engine (runs in the browser, so every setting changes the results live).
 // With DEFAULT_SETTINGS it reproduces the Python pipeline (src/radar/watchlist.py).
 import { activeExtensions } from "./extensions/index.js";
+import { FORMAT_KIND, SHOW_KEY, PRIORITY_FANS } from "./config.js";
 
 /** Percentile rank like pandas rank(pct=True): ties get their average rank; null stays null. */
 export function pctRank(values) {
@@ -27,9 +28,7 @@ export function awareness(views) {
 }
 
 export function inScope(story, s) {
-  if (story.format === "Book" && !s.showBooks) return false;
-  if (story.format === "Webtoon" && !s.showWebtoons) return false;
-  if (story.format === "Manga" && s.showMangas === false) return false;
+  if (s[SHOW_KEY[story.format]] === false) return false;   // missing setting (older saves) = shown
   if (story.format !== "Book" && (story.s.fansNow ?? 0) < s.minFans) return false;
   if (story.format === "Book" && (story.s.readers ?? 0) < s.minReaders) return false;
   return activeExtensions(s).every((e) => !e.keep || safe(e, () => e.keep(story, s), true) !== false);
@@ -59,6 +58,8 @@ export function scoreAll(stories, s) {
   }
   const wSum = Math.max(1, s.wAccel + s.wUnaware + s.wSpread);
   const bonuses = activeExtensions(s).filter((e) => e.points);
+  // "a big community" for its format, as measured on the large test bench (config.js)
+  const big = (r) => PRIORITY_FANS[r.format] !== undefined && (r.s.fansNow ?? 0) >= PRIORITY_FANS[r.format];
   for (const r of out) {
     const views = r.s.wikiViews;
     const hasPage = views !== null && views !== undefined;
@@ -74,9 +75,16 @@ export function scoreAll(stories, s) {
     };
     r.baseScore = Math.round(100 * (r.parts.accel + r.parts.unaware + r.parts.spread));
     const top = r.accel >= s.actNowPct / 100 && r.unknown;
-    r.waiting = !r.adapted && top && s.actNowNeedsSpread && !r.spreading;   // needs a 2nd source
+    // AniList stories: does the acceleration last? (top of its format N of the last 4 months)
+    r.hotMonths = r.gpct ? r.gpct.filter((p) => p !== null && p > s.actNowPct / 100).length : null;
+    const lasting = Boolean(r.gpct) && s.sustainMonths > 0;
+    r.sustainNeed = lasting ? s.sustainMonths : null;
+    let act = lasting ? r.hotMonths >= s.sustainMonths && r.unknown : top;
+    if (act && s.bigOnly && PRIORITY_FANS[r.format] !== undefined) act = big(r);   // tested formats only
+    r.toConfirm = !r.adapted && lasting && top && !act;                   // strong now, not for long yet
+    r.waiting = !r.adapted && act && s.actNowNeedsSpread && !r.spreading;   // needs a 2nd source
     if (r.adapted) r.status = "Already adapted";
-    else if (top && (!s.actNowNeedsSpread || r.spreading)) r.status = "Act now";
+    else if (act && (!s.actNowNeedsSpread || r.spreading)) r.status = "Act now";
     else if (r.accel >= s.preparePct / 100) r.status = "Prepare";
     else r.status = "Watch";
     // extensions add (or remove) points; the status above does not change
@@ -86,11 +94,13 @@ export function scoreAll(stories, s) {
       if (res && Number(res.points)) r.extras.push({ id: e.id, label: e.label, points: Number(res.points), reason: res.reason || e.label });
     }
     r.score = clip(r.baseScore + r.extras.reduce((t, x) => t + x.points, 0), 0, 100);
+    // priority: "Act now" with a community already in the bigger half of its format (large test bench)
+    r.priority = s.priorityBig !== false && r.status === "Act now" && big(r);
     r.window = buyingWindow(r, s);
     r.reasons = reasons(r);
   }
   const order = { "Act now": 0, Prepare: 1, Watch: 2, "Already adapted": 3 };
-  return out.sort((a, b) => order[a.status] - order[b.status] || b.score - a.score);
+  return out.sort((a, b) => order[a.status] - order[b.status] || (b.priority - a.priority) || b.score - a.score);
 }
 
 const nf = new Intl.NumberFormat("fr-FR");
@@ -102,10 +112,18 @@ function reasons(r) {
   const top = Math.max(1, Math.round((1 - r.accel) * 100));
   const out = [];
   if (r.format !== "Book") {
-    const kind = r.format === "Manga" ? "mangas" : "webtoons";
+    const kind = FORMAT_KIND[r.format] || "histoires";
     out.push(r.s.growth90d === null || r.s.growth90d === undefined
       ? `Nouveau sur AniList (moins de 90 jours d'historique), déjà ${k(r.s.fansNow)} fans (top ${top} % des ${kind} suivis)`
       : `Base de fans AniList ${r.s.growth90d >= 0 ? "+" : ""}${(r.s.growth90d * 100).toFixed(1).replace(".", ",")} % en 90 jours, ${k(r.s.fansNow)} fans aujourd'hui (top ${top} % des ${kind} suivis)`);
+    if (r.hotMonths >= 1) {
+      out.push(r.hotMonths >= 3
+        ? `Parmi les ${kind} qui gagnent le plus de fans ${r.hotMonths} mois sur les 4 derniers : l'accélération dure`
+        : r.toConfirm
+          ? `Parmi les ${kind} qui gagnent le plus de fans ${r.hotMonths} mois sur les 4 derniers seulement : à confirmer aux prochaines collectes`
+          : `Parmi les ${kind} qui gagnent le plus de fans ${r.hotMonths} mois sur les 4 derniers`);
+    }
+    if (r.priority) out.push("Prioritaire : elle accélère avec déjà une grande communauté pour son format, la seule variante qui trie mieux que le hasard sur le grand banc de test");
   } else {
     out.push(`Lecteurs Open Library : ${Math.round(r.s.last24h ?? 0)} ajouts sur les dernières 24 h, contre ${Math.round(r.s.prevDaysAvg ?? 0)} par jour la semaine d'avant (top ${top} % des livres suivis)`);
   }

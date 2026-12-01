@@ -20,17 +20,36 @@ Score (0-100, used to rank): 60 % acceleration + 25 % unawareness + 15 % spreadi
 """
 from __future__ import annotations
 
+import json
 import re
 
 import numpy as np
 import pandas as pd
 
+from radar.config import RAW
 from radar.sources import wikipedia
 
-WEBTOON_WORDS = ("manhwa", "webtoon", "web novel", "comic", "manga", "webcomic")
+WEBTOON_WORDS = ("manhwa", "webtoon", "web novel", "comic", "manga", "webcomic", "manhua", "light novel")
+# the country words that mark a screen adaptation's page ("2024 South Korean television series")
+SCREEN_COUNTRY = {"Webtoon": ("south korean",), "Manga": ("japanese",), "Manhua": ("chinese",),
+                  "Novel": ("japanese", "south korean", "chinese")}
+# what each format is called on its own Wikipedia page, and in the reasons shown to the team
+PAGE_HINT = {"Book": "novel", "Manga": "manga", "Manhua": "manhua", "Novel": '"light novel" OR "web novel"'}
+KIND = {"Book": "books", "Webtoon": "webtoons", "Manga": "mangas", "Manhua": "manhua", "Novel": "light novels"}
 SCREEN_WORDS = ("television series", "tv series", "miniseries", "drama", "film")
 STATUS_ORDER = ["Act now", "Prepare", "Watch", "Already adapted"]
 ACT_NOW, PREPARE = 0.9, 0.6     # acceleration percentiles: top 10 % / top 40 % of the format
+# Option, off by default: "Act now" for stories followed on AniList only when they are in the top
+# 10 % of their format for fan growth in at least SUSTAIN_MONTHS of the last 4 months. Tested on the
+# large test bench (scripts/run_bench_large.py): no clear gain once each format is compared with its
+# own base rate, so the one-month rule stays (0 = off). hot_months is still computed and shown.
+SUSTAIN_MONTHS = 0
+FAN_FLOOR = 1_000
+GROWTH_MONTHS = [("growth_90d", "fans_now"), ("growth_m1", "fans_m1"), ("growth_m2", "fans_m2"),
+                 ("growth_m3", "fans_m3")]
+# "a big community": the median AniList fans of the large test bench's stories over its last 12
+# months (data/processed/bench_large_summary.json, big_threshold_last_12_months)
+PRIORITY_FANS = {"Manga": 11_600, "Webtoon": 12_100, "Manhua": 4_300}
 YEAR = re.compile(r"\b(?:19|20)\d{2}\b")
 
 
@@ -43,8 +62,7 @@ def is_screen_adaptation(desc: str, title: str, fmt: str) -> bool:
     if any(w in desc for w in ("novel", "manhwa", "webtoon", "comic", "manga")):
         return False   # the page is about the story itself, not its adaptation
     distinctive = len(re.findall(r"\w+", title or "")) >= 3
-    return ((fmt == "Webtoon" and "south korean" in desc) or (fmt == "Manga" and "japanese" in desc)
-            or distinctive)
+    return any(c in desc for c in SCREEN_COUNTRY.get(fmt, ())) or distinctive
 
 
 def clean_books(df: pd.DataFrame) -> pd.DataFrame:
@@ -92,7 +110,7 @@ def _valid(page: dict | None, row) -> bool:
         if " by " in desc and not by_author:
             return False           # same title, other author
         return "novel" in desc or by_author
-    return any(w in desc for w in WEBTOON_WORDS)
+    return any(w in desc for w in WEBTOON_WORDS) or (row.format == "Novel" and "novel" in desc)
 
 
 def revalidate(stories: pd.DataFrame) -> pd.DataFrame:
@@ -115,6 +133,10 @@ def _variants(row) -> list[str]:
         return [f"{row.title} (novel)", row.title, f"{row.title} (book)"]
     if row.format == "Manga":
         out = [f"{row.title} (manga)", row.title]
+    elif row.format == "Manhua":
+        out = [f"{row.title} (manhua)", f"{row.title} (comic)", row.title]
+    elif row.format == "Novel":
+        out = [f"{row.title} (novel)", f"{row.title} (web novel)", f"{row.title} (light novel)", row.title]
     else:
         out = [f"{row.title} (manhwa)", f"{row.title} (webtoon)", f"{row.title} (web novel)", row.title]
     alt = getattr(row, "alt_title", None)
@@ -123,40 +145,110 @@ def _variants(row) -> list[str]:
     return out
 
 
-def resolve_wikipedia(stories: pd.DataFrame) -> pd.DataFrame:
-    """Adds wiki_article and wiki_adapted columns (None / False when no page is found)."""
+MATCHES = RAW / "wikipedia_matches.csv"   # the last answer for each story, to search it only once a week
+MATCH_DAYS = 7
+
+
+def _load_matches() -> pd.DataFrame:
+    cols = ["story_id", "wiki_article", "wiki_description", "wiki_adapted", "checked"]
+    if MATCHES.exists():
+        m = pd.read_csv(MATCHES)
+    elif (RAW / "watchlist_raw.csv").exists():   # first run: start from the last collection
+        m = pd.read_csv(RAW / "watchlist_raw.csv")
+        meta = RAW / "watchlist_raw_meta.json"
+        m["checked"] = (json.loads(meta.read_text(encoding="utf-8"))["snapshot"] if meta.exists()
+                        else pd.Timestamp.today().date().isoformat())
+    else:
+        return pd.DataFrame(columns=cols)
+    for c in cols:
+        if c not in m:
+            m[c] = None
+    m["checked"] = pd.to_datetime(m["checked"])
+    return m[cols].drop_duplicates("story_id", keep="last")
+
+
+def resolve_wikipedia(stories: pd.DataFrame, use_cache: bool = False) -> pd.DataFrame:
+    """Adds wiki_article and wiki_adapted columns (None / False when no page is found).
+    use_cache (live collection): a story searched in the last 7 days is not searched again, and if
+    Wikipedia refuses our requests, the last known answer is kept."""
     stories = stories.copy()
     variants = {r.story_id: _variants(r) for r in stories.itertuples()}
+    today = pd.Timestamp.today().normalize()
+    cache = _load_matches() if use_cache else pd.DataFrame(columns=["story_id", "checked"])
+    recent = cache[cache["checked"] >= today - pd.Timedelta(days=MATCH_DAYS)].set_index("story_id")
     # 1. exact title variants, 50 per request
-    info = wikipedia.page_info(sorted({t for v in variants.values() for t in v}))
-    found = {}
+    try:
+        info = wikipedia.page_info(sorted({t for v in variants.values() for t in v}))
+    except Exception as e:  # noqa: BLE001
+        print(f"   Wikipedia refused the title lookup ({e}): keeping the last answers", flush=True)
+        info = {}
+    found, checked = {}, set()
     for r in stories.itertuples():
         for t in variants[r.story_id]:
             if _valid(info.get(t), r):
                 found[r.story_id] = info[t]
+                checked.add(r.story_id)
                 break
-    # 2. fallback: one full-text search per story not found by exact title
-    missing = stories[~stories["story_id"].isin(found)]
+    # 2. stories searched in the last days: their last answer; the others: one full-text search each
+    missing = []
+    for r in stories.itertuples():
+        if r.story_id in found:
+            continue
+        if r.story_id in recent.index:
+            c = recent.loc[r.story_id]
+            if isinstance(c["wiki_article"], str) and c["wiki_article"]:
+                page = {"title": c["wiki_article"], "description": str(c["wiki_description"] or "")
+                        if pd.notna(c["wiki_description"]) else "", "disambiguation": False, "categories": []}
+                if _valid(page, r):
+                    found[r.story_id] = page
+            continue
+        missing.append(r)
     print(f"   exact titles: {len(found)} found, searching {len(missing)} more", flush=True)
-    for r in missing.itertuples():
-        hint = {"Book": "novel", "Manga": "manga"}.get(r.format, "manhwa OR webtoon")
+    skipped = 0
+    older = cache.set_index("story_id") if use_cache and len(cache) else None
+    for r in missing:
+        if wikipedia.refused():   # keep the last answer, however old, rather than none
+            skipped += 1
+            if older is not None and r.story_id in older.index and isinstance(older.loc[r.story_id, "wiki_article"], str):
+                c = older.loc[r.story_id]
+                page = {"title": c["wiki_article"], "disambiguation": False, "categories": [],
+                        "description": str(c["wiki_description"]) if pd.notna(c["wiki_description"]) else ""}
+                if _valid(page, r):
+                    found[r.story_id] = page
+            continue
+        hint = PAGE_HINT.get(r.format, "manhwa OR webtoon")
         try:
             results = wikipedia.search_pages(f'"{r.title}" {hint}')
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             print(f"   search failed for {r.title}: {e}")
             continue
+        checked.add(r.story_id)
         for p in results:
             if _valid(p, r):
                 found[r.story_id] = p
                 break
-    # 3. categories of the matched pages only: is an adaptation listed?
-    cats = wikipedia.page_info(sorted({p["title"] for p in found.values()}), with_categories=True)
+    if skipped:
+        print(f"   Wikipedia refuses searches for now: {skipped} stories wait for the next collection", flush=True)
+    # 3. categories of the matched pages only: is an adaptation listed? (last answer if refused)
+    try:
+        cats = wikipedia.page_info(sorted({p["title"] for p in found.values()}), with_categories=True)
+    except Exception as e:  # noqa: BLE001
+        print(f"   Wikipedia refused the categories ({e}): keeping the last answers", flush=True)
+        cats = None
     stories["wiki_article"] = stories["story_id"].map(lambda s: found[s]["title"] if s in found else None)
     stories["wiki_description"] = stories["story_id"].map(
         lambda s: found[s]["description"] if s in found else None)
-    stories["wiki_adapted"] = stories["wiki_article"].map(
-        lambda a: any("adapted into" in c.lower() for c in cats.get(a, {}).get("categories", []))
-        if isinstance(a, str) else False)
+    last_adapted = cache.set_index("story_id")["wiki_adapted"].to_dict() if use_cache and len(cache) else {}
+    stories["wiki_adapted"] = [
+        (any("adapted into" in c.lower() for c in cats.get(a, {}).get("categories", [])) if cats is not None
+         else bool(last_adapted.get(s)) if pd.notna(last_adapted.get(s)) else False)
+        if isinstance(a, str) else False
+        for s, a in zip(stories["story_id"], stories["wiki_article"])]
+    if use_cache:
+        now = stories[stories["story_id"].isin(checked)][["story_id", "wiki_article", "wiki_description",
+                                                           "wiki_adapted"]].assign(checked=today)
+        keep = cache[~cache["story_id"].isin(set(now["story_id"]))]
+        pd.concat([keep, now], ignore_index=True).to_csv(MATCHES, index=False)
     return stories
 
 
@@ -185,7 +277,8 @@ def wikipedia_metrics(views: pd.DataFrame, last_month: pd.Timestamp) -> pd.DataF
             "wiki_momentum": (recent / past) if past > 0 else np.inf,
             "wiki_page_age_months": (last_month.to_period("M") - g.index.min().to_period("M")).n,
         })
-    return pd.DataFrame(rows)
+    # same columns when no view could be read (Wikipedia refusing, network cut)
+    return pd.DataFrame(rows, columns=["wiki_article", "wiki_views_month", "wiki_momentum", "wiki_page_age_months"])
 
 
 def _k(n: float) -> str:
@@ -213,7 +306,19 @@ def score(df: pd.DataFrame) -> pd.DataFrame:
     df["unaware"] = np.where(has_page, 0.9 * (1 - awareness), 1.0)
     df["spreading"] = np.where(
         has_page & ((df["wiki_momentum"] >= 1.25) | (df["wiki_page_age_months"] <= 12)), 1.0, 0.0)
-    df["score"] = (100 * (0.6 * df["accel"] + 0.25 * df["unaware"] + 0.15 * df["spreading"])).round()
+    # halves rounded up, like the interface's Math.round (pandas would round 80.5 to 80)
+    df["score"] = np.floor(100 * (0.6 * df["accel"] + 0.25 * df["unaware"] + 0.15 * df["spreading"]) + 0.5)
+    # 4. does the acceleration last? AniList stories: fan growth over 3 months, measured now and 1,
+    # 2 and 3 months ago, ranked within the format (stories with at least 1,000 fans at the time)
+    sustained_known = all(g in df for g, _ in GROWTH_MONTHS[1:])
+    df["hot_months"] = np.nan
+    if sustained_known:
+        hot = pd.Series(0, index=df.index)
+        for i, (g, f) in enumerate(GROWTH_MONTHS):
+            ok = (df["format"] != "Book") & (df[f] >= FAN_FLOOR) & df[g].notna()
+            df[f"gpct_{i}"] = df[g].where(ok).groupby(df["format"]).rank(pct=True)
+            hot += (df[f"gpct_{i}"] > ACT_NOW).astype(int)
+        df["hot_months"] = np.where(df["format"] != "Book", hot, np.nan)
     # status
     desc = df.get("wiki_description", pd.Series(index=df.index, dtype=object)).fillna("")
     titles = df["title"] if "title" in df else pd.Series("", index=df.index)
@@ -224,9 +329,18 @@ def score(df: pd.DataFrame) -> pd.DataFrame:
     wd_adapted = (df["wd_adapted"].astype("boolean").fillna(False).astype(bool)
                   if "wd_adapted" in df else pd.Series(False, index=df.index))
     adapted = df["adaptation"].notna() | wiki_adapted | live_action | wd_adapted
+    unaware = df["unaware"] >= 0.5
+    act = (df["accel"] >= ACT_NOW) & unaware                      # books, and older collections
+    if sustained_known and SUSTAIN_MONTHS > 0:
+        act = np.where(df["format"] != "Book", (df["hot_months"] >= SUSTAIN_MONTHS) & unaware, act)
     df["status"] = np.select(
-        [adapted, (df["accel"] >= ACT_NOW) & (df["unaware"] >= 0.5), df["accel"] >= PREPARE],
+        [adapted, act, df["accel"] >= PREPARE],
         ["Already adapted", "Act now", "Prepare"], default="Watch")
+    # priority: an "Act now" story whose community is already in the bigger half of its format, as
+    # measured on the large test bench (PRIORITY_FANS). There, the only variant better than chance
+    # within each format (x1.4, 95 % interval 1.08-1.75), but it sees far fewer adaptations: a flag
+    # on top of "Act now", not a new rule. Light novels and books were not tested: no flag.
+    df["priority"] = (df["status"] == "Act now") & (df["fans_now"] >= df["format"].map(PRIORITY_FANS))
     wd_text = (df["wd_adaptations"].fillna("Adaptation listed on Wikidata")
                if "wd_adaptations" in df else pd.Series("Adaptation listed on Wikidata", index=df.index))
     df["adaptation"] = np.where(
@@ -250,7 +364,7 @@ def score(df: pd.DataFrame) -> pd.DataFrame:
 
     def why(r):
         top = max(1, round((1 - r.accel) * 100))
-        kind = "mangas" if r.format == "Manga" else "webtoons"
+        kind = KIND.get(r.format, "webtoons")
         if r.format != "Book":
             if pd.isna(r.growth_90d):
                 first = (f"New on AniList (less than 90 days of history), already {_k(r.fans_now)} "
@@ -258,6 +372,10 @@ def score(df: pd.DataFrame) -> pd.DataFrame:
             else:
                 first = (f"AniList fan base {r.growth_90d:+.1%} in 90 days, {_k(r.fans_now)} fans "
                          f"today (top {top}% of tracked {kind})")
+            n = getattr(r, "hot_months", np.nan)
+            if pd.notna(n) and n >= 1:
+                first += (f"; in the top 10% for fan growth {int(n)} of the last 4 months"
+                          + (" (the acceleration lasts)" if n >= 3 else ""))
         else:
             first = (f"Open Library readers: {r.last_24h:.0f} logs in the last 24 h against "
                      f"{r.previous_days_avg:.0f} per day the week before (top {top}% of tracked books)")

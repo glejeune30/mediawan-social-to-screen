@@ -6,7 +6,7 @@ export default {
   description: "Ajoute des points aux webtoons qui ont déjà beaucoup de fans et aux livres que beaucoup veulent lire.",
   enabled: false,
   settings: [
-    { key: "fanBaseWebtoon", type: "select", label: "Webtoons : à partir de", default: 20000,
+    { key: "fanBaseWebtoon", type: "select", label: "BD et light novels : à partir de", default: 20000,
       options: [[5000, "5 000 fans"], [20000, "20 000 fans"], [50000, "50 000 fans"]] },
     { key: "fanBaseBook", type: "select", label: "Livres : à partir de", default: 1000,
       options: [[300, "300 « à lire »"], [1000, "1 000 « à lire »"], [5000, "5 000 « à lire »"]] },

@@ -5,7 +5,7 @@ import { counts } from "../scoring.js";
 import { polarRadar, scatterMap } from "../charts.js";
 import { mountRadar3D } from "../radar3d.js";
 import { esc, icon, pill, cover, fmtDate, fmtLabel, windowBadge } from "../ui.js";
-import { confirmed } from "../insights.js";
+import { confirmed, priorityPill } from "../insights.js";
 import { bindDots } from "./common.js";
 
 export const title = "Radar";
@@ -65,7 +65,7 @@ export function render(el, store, ctx) {
         ${cover(r, "cover-sm")}
         <div class="sig-main"><div class="sig-title">${esc(r.title)}</div>
           <div class="sig-meta">${fmtLabel(r.format)}${r.year ? ` · ${r.year}` : ""}</div>
-          <div class="sig-pills">${pill(r.status, true)}${windowBadge(r.window, WINDOWS)}</div></div>
+          <div class="sig-pills">${pill(r.status, true)}${priorityPill(r, true)}${windowBadge(r.window, WINDOWS)}</div></div>
         <b class="sig-score">${r.score}</b>
       </button>`).join("") || `<div class="empty">Aucune histoire avec ces réglages.</div>`}</div>
   </section>`;
@@ -135,7 +135,8 @@ function events(state, store) {
   }
   for (const r of state.scored.filter((x) => x.status === "Act now").slice(0, 6)) {
     out.push({ date: snap, kind: "hot", id: r.id, source: "radar",
-      html: confirmed(r) ? `Alerte confirmée : <b>${esc(r.title)}</b>, score ${r.score}` : `Alerte : <b>${esc(r.title)}</b>, score ${r.score}`, prio: confirmed(r) ? 1 : 2 });
+      html: `${r.priority ? "Alerte prioritaire" : confirmed(r) ? "Alerte confirmée" : "Alerte"} : <b>${esc(r.title)}</b>, score ${r.score}`,
+      prio: r.priority || confirmed(r) ? 1 : 2 });
   }
   return out.sort((a, b) => (b.at || b.date).localeCompare(a.at || a.date) || a.prio - b.prio)
     .map((e) => ({ ...e, when: day(e.date) }));

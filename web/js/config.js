@@ -21,7 +21,20 @@ export const STATUSES = [
 ];
 export const STATUS = Object.fromEntries(STATUSES.map((s) => [s.id, s]));
 
-export const FORMATS = { Book: "Livre", Webtoon: "Webtoon", Manga: "Manga" };
+export const FORMATS = { Book: "Livre", Webtoon: "Webtoon", Manga: "Manga", Manhua: "Manhua", Novel: "Light novel" };
+// plural used in the reasons ("top 3 % des webtoons suivis") and the setting that shows each format
+export const FORMAT_KIND = { Book: "livres", Webtoon: "webtoons", Manga: "mangas", Manhua: "manhua", Novel: "light novels" };
+// "a big community" (priority alerts): the median AniList fans of the large test bench's stories over
+// its last 12 months, as in src/radar/watchlist.py. Light novels and books were not tested.
+export const PRIORITY_FANS = { Manga: 11600, Webtoon: 12100, Manhua: 4300 };
+export const SHOW_KEY ={ Book: "showBooks", Webtoon: "showWebtoons", Manga: "showMangas", Manhua: "showManhua", Novel: "showNovels" };
+/** Label of the right half of the radar (everything AniList follows), from the formats present. */
+export const comicsLabel = (rows) => {
+  const f = new Set(rows.map((r) => r.format));
+  if (f.has("Novel")) return "BD ET LIGHT NOVELS";
+  if (f.has("Manga") || f.has("Manhua")) return "WEBTOONS · MANGAS";
+  return "WEBTOONS";
+};
 
 // Default settings = the rules presented to the jury (same results as the Python pipeline).
 export const CORE_DEFAULTS = {
@@ -30,8 +43,11 @@ export const CORE_DEFAULTS = {
   actNowPct: 90, preparePct: 60,
   unawareMaxViews: 6000,
   actNowNeedsSpread: false,
+  // AniList stories (large test bench): flag the "Act now" alerts with a big community as priority;
+  // options, off by default: a lasting acceleration, or "Act now" for big communities only
+  priorityBig: true, sustainMonths: 0, bigOnly: false,
   spreadGrowthPct: 25, spreadPageAgeMonths: 12,
-  showBooks: true, showWebtoons: true, showMangas: true, hideAdapted: true,
+  showBooks: true, showWebtoons: true, showMangas: true, showManhua: true, showNovels: true, hideAdapted: true,
   minFans: 0, minReaders: 0,
   radarSweep: true, theme: "control", radarView: "3d",
   // buying window: above these sizes a story is already well known, its rights likely expensive
@@ -75,7 +91,7 @@ export const SETTINGS_SCHEMA = [
     label: "Diffusion", help: "L'histoire se propage-t-elle ?" },
 
   { group: "Accélération", key: "accelGrowthShare", type: "range", min: 0, max: 100, step: 5, unit: "%",
-    label: "Part de la croissance", help: "Le reste vient du volume d'activité actuel. Webtoons et mangas : fans sur 90 jours. Livres : activité des dernières 24 h comparée à la semaine d'avant." },
+    label: "Part de la croissance", help: "Le reste vient du volume d'activité actuel. Webtoons, mangas, manhua et light novels : fans sur 90 jours. Livres : activité des dernières 24 h comparée à la semaine d'avant." },
 
   { group: "Seuils des statuts", key: "actNowPct", type: "range", min: 50, max: 99, step: 1, unit: "e centile",
     label: "« Agir maintenant » à partir du", help: "90 = les 10 % qui accélèrent le plus dans leur format." },
@@ -88,6 +104,17 @@ export const SETTINGS_SCHEMA = [
   { group: "Seuils des statuts", key: "actNowNeedsSpread", type: "toggle",
     label: "Double confirmation pour « Agir maintenant »",
     help: "La page Wikipedia doit aussi être nouvelle ou en hausse, sinon l'histoire reste en « Préparer ». Testé sur le banc : fait rater la plupart des adaptations, à garder éteint." },
+  { group: "Seuils des statuts", key: "priorityBig", type: "toggle",
+    label: "Signaler les alertes prioritaires",
+    help: "« Agir maintenant » avec déjà une grande communauté pour son format : plus de fans que la moitié des BD du grand banc (11 600 pour un manga, 12 100 pour un webtoon, 4 300 pour un manhua). Sur ce banc de 467 histoires : 1,4 fois mieux que le hasard dans chaque format, la seule variante sûre de faire mieux. Pas testé sur les livres ni les light novels." },
+  { group: "Seuils des statuts", key: "bigOnly", type: "toggle",
+    label: "« Agir maintenant » seulement pour les grandes communautés",
+    help: "Ne garde que les alertes prioritaires. Sur le grand banc : plus précis, mais voit 25 adaptations sur 113 au lieu de 76, et un peu plus tard (droits plus chers)." },
+  { group: "Seuils des statuts", key: "sustainMonths", type: "select",
+    label: "BD et light novels : exiger une accélération qui dure",
+    options: [[0, "non, le mois en cours suffit (conseillé)"], [2, "au moins 2 mois sur 4"],
+              [3, "au moins 3 mois sur 4"], [4, "les 4 derniers mois"]],
+    help: "Parmi les 10 % de son format qui gagnent le plus de fans, plusieurs mois sur les 4 derniers. Testé sur le grand banc (3 mois sur 4) : pas de gain net une fois chaque format comparé à son propre hasard." },
 
   { group: "Diffusion", key: "spreadGrowthPct", type: "range", min: 0, max: 200, step: 5, unit: "%",
     label: "Hausse des vues Wikipedia", help: "Moyenne des 3 derniers mois comparée aux 6 mois d'avant." },
@@ -96,13 +123,16 @@ export const SETTINGS_SCHEMA = [
   { group: "Périmètre", key: "showBooks", type: "toggle", label: "Livres (Open Library)" },
   { group: "Périmètre", key: "showWebtoons", type: "toggle", label: "Webtoons (AniList)" },
   { group: "Périmètre", key: "showMangas", type: "toggle", label: "Mangas (AniList)" },
+  { group: "Périmètre", key: "showManhua", type: "toggle", label: "Manhua, BD chinoises (AniList)" },
+  { group: "Périmètre", key: "showNovels", type: "toggle", label: "Light novels (AniList)",
+    help: "Romans japonais illustrés, souvent l'origine des mangas et des animes. AniList ne liste presque pas de romans web coréens ou chinois." },
   { group: "Périmètre", key: "hideAdapted", type: "toggle", label: "Masquer les histoires déjà adaptées" },
-  { group: "Périmètre", key: "minFans", type: "select", label: "Webtoons et mangas : au moins",
+  { group: "Périmètre", key: "minFans", type: "select", label: "Histoires suivies sur AniList : au moins",
     options: [[0, "tous"], [1000, "1 000 fans"], [5000, "5 000 fans"], [20000, "20 000 fans"]] },
   { group: "Périmètre", key: "minReaders", type: "select", label: "Livres : au moins",
     options: [[0, "tous"], [20, "20 lecteurs"], [100, "100 lecteurs"], [500, "500 lecteurs"]] },
 
-  { group: "Fenêtre d'achat", key: "windowFans", type: "select", label: "Webtoon déjà connu à partir de",
+  { group: "Fenêtre d'achat", key: "windowFans", type: "select", label: "Histoire AniList déjà connue à partir de",
     options: [[20000, "20 000 fans"], [50000, "50 000 fans"], [100000, "100 000 fans"]],
     help: "Sur AniList. 50 000 = les 10 % les plus suivis cette semaine." },
   { group: "Fenêtre d'achat", key: "windowReaders", type: "select", label: "Livre déjà connu à partir de",
@@ -158,12 +188,12 @@ export const NAV = [
 ];
 
 export const SOURCES = [
-  ["AniList", "Fans de webtoons et de mangas (communauté)", "API publique, sans clé", "live"],
+  ["AniList", "Fans de webtoons, mangas, manhua et light novels (communauté)", "API publique, sans clé", "live"],
   ["Open Library", "Lecteurs de livres (communauté)", "API publique, sans clé", "live"],
   ["Wikipedia", "Notoriété auprès du grand public", "API officielle, sans clé", "live"],
   ["Google Trends", "Recherches du grand public (test sur le passé)", "Client non officiel", "live"],
   ["Wikidata", "Films et séries tirés d'une histoire, séries de livres, éditeurs, genres adaptés chaque année", "API officielle, sans clé", "live"],
-  ["MangaUpdates", "Éditeurs d'origine et étrangers, chapitres, série terminée (webtoons, mangas)", "API officielle, sans clé", "live"],
+  ["MangaUpdates", "Éditeurs d'origine et étrangers, chapitres, série terminée (webtoons, mangas, manhua, light novels)", "API officielle, sans clé", "live"],
   ["Open Library (éditions)", "Langues de traduction (livres)", "API publique, sans clé", "live"],
   ["Presse professionnelle", "Annonces de contrats : Deadline, Variety, Hollywood Reporter, Anime News Network", "Flux RSS publics, archivés à chaque collecte", "live"],
   ["TMDB", "Genres qui marchent à l'écran, adaptations existantes", "API officielle, clé gratuite", "planned"],

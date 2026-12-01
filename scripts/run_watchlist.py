@@ -1,9 +1,12 @@
 """Builds this week's watchlist from live public data (no API key needed). About 5 minutes.
 
-Run:  python scripts/run_watchlist.py            collect + score
-      python scripts/run_watchlist.py --offline  re-score the last collection (no internet)
+Run:  python scripts/run_watchlist.py              collect + score
+      python scripts/run_watchlist.py --offline    re-score the last collection (no internet)
+      python scripts/run_watchlist.py --wikipedia  redo only Wikipedia on the last collection, then
+                                                   enrich and re-score (after a refusal or a network cut)
 
-Sources: AniList (webtoon fans), Open Library (book readers), Wikipedia (mainstream gauge).
+Sources: AniList (fans of webtoons, manga, manhua, light and web novels), Open Library (book
+readers), Wikipedia (mainstream gauge).
 Raw collection (data/raw):
   watchlist_raw.csv               one line per story with its raw signals
   watchlist_history.csv           small time series (AniList fans, Wikipedia views)
@@ -45,19 +48,30 @@ ARCHIVE = ["story_id", "format", "title", "status", "score", "accel", "unaware",
            "wiki_page_age_months"]
 
 
-def collect(n_webtoons: int = 100, n_manga: int = 60, books_per_genre: int = 60):
+def collect(n_webtoons: int = 100, n_manga: int = 60, n_manhua: int = 40, n_novels: int = 40,
+            books_per_genre: int = 60):
     today = pd.Timestamp.today().normalize()
     last_month = (today.to_period("M") - 1).start_time   # last complete month
 
-    print("1/4 AniList: trending webtoons (Korea) and manga (Japan)", flush=True)
-    web = anilist.trending_webtoons(n_webtoons, country="KR").assign(format="Webtoon")
-    manga = anilist.trending_webtoons(n_manga, country="JP").assign(format="Manga")
-    web = pd.concat([web, manga], ignore_index=True).drop_duplicates("source_id")
-    # fans 30 days to 2 years ago: growth now, and the trajectory used to find "twins"
+    print("1/4 AniList: trending webtoons (Korea), manga (Japan), manhua (China), web novels", flush=True)
+    web = pd.concat([
+        anilist.trending_webtoons(n_webtoons, country="KR").assign(format="Webtoon"),
+        anilist.trending_webtoons(n_manga, country="JP").assign(format="Manga"),
+        anilist.trending_webtoons(n_manhua, country="CN").assign(format="Manhua"),
+        # light novels (in practice Japanese: AniList lists almost no Korean or Chinese web novels),
+        # where many manga and anime come from
+        anilist.trending_webtoons(n_novels, country=None, formats=("NOVEL",)).assign(format="Novel"),
+    ], ignore_index=True).drop_duplicates("source_id")
+    # fans 30 days to 2 years ago: growth now, growth 1, 2 and 3 months ago (does the acceleration
+    # last?), and the trajectory used to find "twins"
     hist = anilist.popularity_history(web["source_id"].tolist(),
-                                      days_ago=(30, 60, 90, 180, 270, 365, 545, 730))
-    past90 = hist[hist.days_ago == 90].set_index("source_id")["fans"]
-    web["growth_90d"] = web["fans_now"] / web["source_id"].map(past90) - 1
+                                      days_ago=(30, 60, 90, 120, 150, 180, 270, 365, 545, 730))
+    fans = {d: web["source_id"].map(hist[hist.days_ago == d].set_index("source_id")["fans"])
+            for d in (30, 60, 90, 120, 150, 180)}
+    web["growth_90d"] = web["fans_now"] / fans[90] - 1
+    for m in (1, 2, 3):   # the same 3-month growth, measured m months ago
+        web[f"fans_m{m}"] = fans[30 * m]
+        web[f"growth_m{m}"] = fans[30 * m] / fans[30 * m + 90] - 1
     web["accel_signal"] = web["growth_90d"]       # acceleration: fan growth over 90 days
     web["activity_now"] = web["trending"]         # volume: AniList activity right now
     web["story_id"] = "al-" + web["source_id"].astype(str)
@@ -71,11 +85,10 @@ def collect(n_webtoons: int = 100, n_manga: int = 60, books_per_genre: int = 60)
 
     # AniList pages can overlap when the ranking moves during collection: one line per story
     stories = pd.concat([web, books], ignore_index=True).drop_duplicates("story_id")
-    print(f"   {(stories.format == 'Webtoon').sum()} webtoons, {(stories.format == 'Manga').sum()} manga, "
-          f"{(stories.format == 'Book').sum()} books", flush=True)
+    print("   " + ", ".join(f"{n} {f}" for f, n in stories["format"].value_counts().items()), flush=True)
 
     print("3/4 Wikipedia: matching pages and reading monthly views", flush=True)
-    stories = resolve_wikipedia(stories)
+    stories = resolve_wikipedia(stories, use_cache=True)   # each story searched at most once a week
     arts = sorted(stories["wiki_article"].dropna().unique())
     print(f"   {len(arts)} stories have an English Wikipedia page", flush=True)
     start = (last_month - pd.DateOffset(months=23)).strftime("%Y-%m-%d")
@@ -104,6 +117,33 @@ def collect(n_webtoons: int = 100, n_manga: int = 60, books_per_genre: int = 60)
     (RAW / "watchlist_raw_meta.json").write_text(json.dumps({
         "snapshot": today.date().isoformat(),
         "wikipedia_last_month": last_month.strftime("%B %Y")}, indent=2), encoding="utf-8")
+
+
+def refresh_wikipedia() -> None:
+    """Wikipedia only, on the last collection: searches the stories not checked in the last week
+    and reads every page's monthly views again. For a collection hit by Wikipedia's refusals or a
+    network cut; the AniList and Open Library signals are kept."""
+    stories = pd.read_csv(RAW / "watchlist_raw.csv").drop_duplicates("story_id")
+    meta = json.loads((RAW / "watchlist_raw_meta.json").read_text(encoding="utf-8"))
+    last_month = (pd.Timestamp(meta["snapshot"]).to_period("M") - 1).start_time
+    print("Wikipedia: matching pages and reading monthly views (last collection)", flush=True)
+    stories = stories.drop(columns=[c for c in ("wiki_article", "wiki_description", "wiki_adapted",
+                                                "wiki_views_month", "wiki_momentum", "wiki_page_age_months")
+                                    if c in stories])
+    stories = resolve_wikipedia(stories, use_cache=True)
+    arts = sorted(stories["wiki_article"].dropna().unique())
+    views = wikipedia_views(arts, start=(last_month - pd.DateOffset(months=23)).strftime("%Y-%m-%d"),
+                            end=(last_month + pd.offsets.MonthEnd(0)).strftime("%Y-%m-%d"))
+    stories = stories.merge(wikipedia_metrics(views, last_month), on="wiki_article", how="left")
+    print(f"   {len(arts)} stories have an English Wikipedia page, "
+          f"{stories['wiki_views_month'].notna().sum()} with their views", flush=True)
+    stories.to_csv(RAW / "watchlist_raw.csv", index=False)
+    hist = pd.read_csv(RAW / "watchlist_history.csv")
+    v = views.merge(stories[["story_id", "wiki_article"]].dropna(), on="wiki_article")
+    rows = [{"story_id": r.story_id, "kind": "wikipedia_views", "x": pd.Timestamp(r.date).date().isoformat(),
+             "value": r.value} for r in v.itertuples()]
+    pd.concat([hist[hist["kind"] != "wikipedia_views"], pd.DataFrame(rows)], ignore_index=True).to_csv(
+        RAW / "watchlist_history.csv", index=False)
 
 
 def build() -> pd.DataFrame:
@@ -144,9 +184,11 @@ def build() -> pd.DataFrame:
         "books": int((wl["format"] == "Book").sum()),
         "webtoons": int((wl["format"] == "Webtoon").sum()),
         "manga": int((wl["format"] == "Manga").sum()),
+        "manhua": int((wl["format"] == "Manhua").sum()),
+        "light_novels": int((wl["format"] == "Novel").sum()),
         "with_wikipedia_page": int(wl["wiki_article"].notna().sum()),
         "status_counts": wl["status"].value_counts().to_dict(),
-        "sources": ["AniList (webtoon fans)", "Open Library (book readers)",
+        "sources": ["AniList (fans of webtoons, manga, manhua, light novels)", "Open Library (book readers)",
                     "Wikipedia (mainstream gauge)"],
     }
     (PROCESSED / "watchlist_meta.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
@@ -155,17 +197,20 @@ def build() -> pd.DataFrame:
 
 
 if __name__ == "__main__":
-    if "--offline" not in sys.argv:
+    import runpy
+    repair = "--wikipedia" in sys.argv     # redo only Wikipedia on the last collection, then rebuild
+    if repair:
+        refresh_wikipedia()
+    elif "--offline" not in sys.argv:
         collect()
+    if repair or "--offline" not in sys.argv:
         # rights, series, translations, trade press (Wikidata, MangaUpdates, Open Library, RSS)
-        import runpy
         runpy.run_path(str(Path(__file__).with_name("run_enrich.py")), run_name="__main__")
     build()
-    import runpy
     # the past adaptations each story resembles (scripts/build_twins.py), then the genre trends
     print("Twins and genre trends", flush=True)
     runpy.run_path(str(Path(__file__).with_name("build_twins.py")), run_name="__main__")
-    if "--offline" not in sys.argv:
+    if "--offline" not in sys.argv and not repair:
         runpy.run_path(str(Path(__file__).with_name("run_genres.py")), run_name="__main__")
     # the web interface (server.py) reads web/data/radar.json: rebuild it from the new files
     runpy.run_path(str(Path(__file__).with_name("export_web_data.py")), run_name="__main__")

@@ -2,7 +2,7 @@
 import { STATUS, STAGES, RIGHTS, WINDOW } from "../config.js";
 import { lineChart, barChart, scoreRing } from "../charts.js";
 import { esc, icon, pill, cover, fmtLabel, fmtDate, nf, toast } from "../ui.js";
-import { contact, formatAdvice, genreScreen, LEVELS, confirmed } from "../insights.js";
+import { contact, formatAdvice, genreScreen, LEVELS, confirmed, priorityPill } from "../insights.js";
 import { twinChart } from "../charts.js";
 
 const panel = () => document.querySelector("#drawer .drawer-panel");
@@ -42,7 +42,7 @@ export function openStory(store, id) {
     <div class="d-hero">
       ${r.cover ? `<img class="cover-big" src="${esc(r.cover)}" alt="" referrerpolicy="no-referrer">` : cover(r, "cover-big cover-ph")}
       <div style="min-width:0">
-        ${pill(r.status)}${confirmed(r) ? `<span class="pill pill-sm confirmed">${icon("check", 12)} confirmée</span>` : ""}
+        ${pill(r.status)}${priorityPill(r)}${confirmed(r) ? `<span class="pill pill-sm confirmed">${icon("check", 12)} confirmée</span>` : ""}
         <h2>${esc(r.title)}</h2>
         <div class="d-meta">${esc(r.author || "Auteur inconnu")} · ${fmtLabel(r.format)}${r.year ? ` · première publication ${r.year}` : ""}</div>
         <div class="d-tags">${r.genres.map((g) => `<span class="tag">${esc(g)}</span>`).join("")}</div>

@@ -128,20 +128,31 @@ l'export : voir « Ajouter une donnée ».
   format d'écran conseillé (règle simple selon le format, les genres et la longueur).
 - **Dossier** (`#/dossier/<id>`, bouton « Dossier » de la fiche) : une page à imprimer ou enregistrer en
   PDF pour un comité. **La semaine** (menu) : les 5 histoires à regarder, choisies parmi les fenêtres
-  d'achat ouvertes, puis les « Agir maintenant », puis le score.
+  d'achat ouvertes, puis les alertes prioritaires, puis les « Agir maintenant », puis le score.
 - **Alertes confirmées** : une histoire « Agir maintenant » qui l'était déjà à la collecte précédente
   (pastille verte, filtre « Confirmées » dans la liste, journal de l'accueil).
 - **Genres à l'écran** (`scripts/run_genres.py`, page Méthode) : combien de films et séries adaptés
   d'un livre, d'un manga ou d'un webtoon sont sortis ces 3 dernières années, par genre (Wikidata).
   Extension « Genres encore rares à l'écran ».
-- **Mangas** : 60 mangas japonais en tendance sur AniList s'ajoutent aux 100 webtoons et aux livres.
+- **Grand banc de test** (`scripts/run_bench_large.py`, page Tests) : 467 mangas, webtoons et manhua
+  choisis automatiquement, 8 règles fixées avant de récupérer les données. Le radar voit 76 adaptations
+  sur 113 environ 30 mois avant l'annonce, mais trie à peine mieux que le hasard dans chaque format ;
+  seule une accélération sur une communauté déjà grande fait mieux à coup sûr. D'où l'étiquette
+  **★ prioritaire** sur ces alertes (réglage « Signaler les alertes prioritaires »), et deux options
+  testées : « Agir maintenant » seulement pour les grandes communautés, accélération qui dure.
+- **Mangas, manhua, light novels** : en plus des 100 webtoons et des livres, 60 mangas japonais, 40 manhua
+  chinois et 40 light novels japonais en tendance sur AniList (romans illustrés, souvent l'origine des
+  mangas et des animes). AniList ne liste presque pas de romans web coréens ou chinois : pour eux, il
+  faudrait une autre source.
 - Les **résumés** des histoires (AniList, Open Library) restent sur l'ordinateur qui a fait la collecte
   (`web/data/synopses.json`, non envoyé sur GitHub : ce sont des textes d'éditeurs et de fans).
 
 ## La collecte chaque matin
 
 `collecte_quotidienne.bat` lance toute la chaîne (collecte, enrichissement, jumeaux, genres,
-interface) et écrit un journal dans `%USERPROFILE%\.mediawan-radar\collecte.log`. Pour qu'il tourne
+interface) et écrit un journal dans `%USERPROFILE%\.mediawan-radar\collecte.log`. Pour ménager
+Wikipedia, qui refuse les rafales de requêtes, chaque histoire n'y est cherchée qu'une fois par
+semaine (`data/raw/wikipedia_matches.csv`) ; si Wikipedia refuse, la dernière réponse connue est gardée. Pour qu'il tourne
 tout seul chaque matin, créez une tâche Windows (une seule fois, dans PowerShell) :
 
 ```powershell

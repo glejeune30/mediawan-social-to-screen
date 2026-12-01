@@ -19,7 +19,10 @@ Who is in it:
 
 Signals, each month (1st of the month), only what was known then:
   - AniList: fans (popularity), average score, readers in progress (AniList keeps a daily history).
-  - Wikipedia (English article linked to the AniList entry on Wikidata): created yet? monthly views.
+  - Wikipedia (English article linked to the AniList entry on Wikidata): monthly views; the page
+    counts as existing from its first month with views (the creation-date API refuses bursts).
+    Stories whose AniList entry is not linked on Wikidata count as having no page: the mainstream
+    filter is weaker here than in the live radar, which searches Wikipedia by title.
 
 The rules (parameters below, fixed before fetching):
   live              the live radar's "Act now": among the stories of its format that month (at least
@@ -39,6 +42,8 @@ the bar to beat is the share of adapted stories in the bench (a rule alerting on
 
 Run:  python scripts/run_bench_large.py            fetch what is missing (about 45 minutes the first time)
       python scripts/run_bench_large.py --offline  compute from the saved data only
+      --skip-wikipedia / --wikipedia-only          fetch AniList and Wikipedia separately (Wikipedia
+                                                   slows down whoever calls it too often)
 Outputs: data/raw/bench_large_*.csv, data/processed/bench_large_results.csv,
          data/processed/bench_large_summary.json
 """
@@ -270,13 +275,17 @@ def fetch_wikipedia(wd: pd.DataFrame) -> None:
     pages = pd.read_csv(WIKI) if WIKI.exists() else pd.DataFrame(columns=["id", "article", "created"])
     todo = wd[wd["article"].notna() & ~wd["id"].isin(set(pages["id"]))]
     for k, r in enumerate(todo.itertuples()):
-        created = patient(lambda: wikipedia.creation_date(r.article))
+        # monthly views only: the page "exists" from its first month with views (the API that gives
+        # creation dates refuses bursts; the views API does not)
         v = patient(lambda: wikipedia.monthly_pageviews(r.article, start=str(HISTORY_FROM.date()),
                                                         end=str((LAST_MONTH - pd.Timedelta(days=1)).date())))
+        first = None
         if v is not None and not v.empty:
             v.assign(id=r.id)[["id", "date", "value"]].to_csv(VIEWS, mode="a", header=not VIEWS.exists(),
                                                               index=False)
-        pages = pd.concat([pages, pd.DataFrame([{"id": r.id, "article": r.article, "created": created}])])
+            seen = v[v["value"] > 0]
+            first = pd.Timestamp(seen["date"].min()) if len(seen) else None
+        pages = pd.concat([pages, pd.DataFrame([{"id": r.id, "article": r.article, "created": first}])])
         pages.to_csv(WIKI, index=False)
         if k % 25 == 24:
             print(f"   wikipedia: {k + 1}/{len(todo)}", flush=True)
@@ -294,18 +303,18 @@ def monthly(titles: pd.DataFrame, win: dict) -> pd.DataFrame:
     df["growth3"] = df["fans"] / g["fans"].shift(3) - 1
     df["reading_share"] = df["reading"] / df["fans"]
 
-    # the mainstream: English Wikipedia page created before that month, views the month before
-    pages = pd.read_csv(WIKI) if WIKI.exists() else pd.DataFrame(columns=["id", "created"])
-    created = pd.to_datetime(pages.set_index("id")["created"], utc=True, errors="coerce").dt.tz_localize(None)
-    df["created"] = df["id"].map(created)
-    df["has_page"] = df["created"].notna() & (df["created"] < df["date"])
+    # the mainstream: an English Wikipedia page seen before that month (its first month with views),
+    # and its views the month before
+    df["views_prev"] = np.nan
+    df["has_page"] = False
     if VIEWS.exists():
         v = pd.read_csv(VIEWS)
         v["date"] = pd.to_datetime(v["date"]).dt.to_period("M").dt.start_time + pd.DateOffset(months=1)
-        df = df.merge(v.rename(columns={"value": "views_prev"}).drop_duplicates(["id", "date"]),
-                      on=["id", "date"], how="left")
-    else:
-        df["views_prev"] = np.nan
+        v = v.drop_duplicates(["id", "date"])
+        first = v[v["value"] > 0].groupby("id")["date"].min()     # month after the first month with views
+        df = df.drop(columns="views_prev").merge(v.rename(columns={"value": "views_prev"}), on=["id", "date"],
+                                                 how="left")
+        df["has_page"] = df["id"].map(first).le(df["date"]).fillna(False).astype(bool)
     df["unaware"] = ~df["has_page"] | (df["views_prev"].fillna(0) < UNAWARE_VIEWS)
 
     # compared with the other stories of the same format that month (at least 1,000 fans)
@@ -363,8 +372,10 @@ def evaluate(titles: pd.DataFrame, deal: pd.Series, wd: pd.DataFrame, win: dict)
             excluded["announced_before_watch"] += 1
             continue
         row = {"id": t.id, "title": t.title, "format": t.format, "role": "adapted" if adapted else "control",
-               "start": t.start, "deal": d.date() if adapted else None, "fans_now": t.fans_now}
+               "start": t.start, "deal": d.date() if adapted else None, "fans_now": t.fans_now,
+               "months_watched": int((watch & df["fans"].notna()).sum())}
         for rule in RULES:
+            row[f"{rule}_months"] = int((watch & rules[rule]).sum())   # months on alert
             fired = df.loc[watch & rules[rule], "date"]
             first = fired.min() if len(fired) else None
             row[rule] = first.date() if first is not None else None
@@ -372,7 +383,12 @@ def evaluate(titles: pd.DataFrame, deal: pd.Series, wd: pd.DataFrame, win: dict)
                 row[f"{rule}_lead"] = round((d - first).days / 30.44, 1) if first is not None else None
         rows.append(row)
     res = pd.DataFrame(rows)
-    return res, summarise(res, excluded)
+    summary = summarise(res, excluded)
+    # "big" in fans, as the live radar can use it: the median of the format over the last 12 months
+    recent = df[df["date"] > df["date"].max() - pd.DateOffset(months=12)].dropna(subset=["fans_med"])
+    summary["big_threshold_last_12_months"] = {
+        FORMAT[c]: int(round(float(v), -2)) for c, v in recent.groupby("country")["fans_med"].median().items()}
+    return res, summary
 
 
 def summarise(res: pd.DataFrame, excluded: dict, n_boot: int = 2000) -> dict:
@@ -388,8 +404,34 @@ def summarise(res: pd.DataFrame, excluded: dict, n_boot: int = 2000) -> dict:
         out["by_format"][name] = {"stories": len(r), "adapted": int(ad.sum()),
                                   "base_rate": round(float(ad.mean()), 3) if len(r) else None}
     y = (res["role"] == "adapted").to_numpy()
+    fmt = res["format"].to_numpy()
     boot = rng.integers(0, len(res), size=(n_boot, len(res)))
-    live_prec = None
+    live_prec = live_oe = None
+
+    def observed_expected(fired, idx):
+        """Adapted stories among those alerted, divided by what chance would give within each format
+        (the share of adapted stories differs a lot: about half of the manga, under a tenth of the
+        webtoons). Above 1 = the rule picks better than chance inside the formats."""
+        f, a, k = fired[idx], y[idx], fmt[idx]
+        expected = 0.0
+        for g in np.unique(k):
+            m = k == g
+            expected += f[m].sum() * a[m].mean()
+        return (f & a).sum() / expected if expected > 0 else np.nan
+
+    def mantel_haenszel(on, watched, idx):
+        """Month by month, within each format: how many times more often the rule fires for a future
+        adaptation than for a control (Mantel-Haenszel rate ratio)."""
+        num = den = 0.0
+        for g in np.unique(fmt[idx]):
+            m = fmt[idx] == g
+            a, c = y[idx][m], ~y[idx][m]
+            t1, t0 = watched[idx][m][a].sum(), watched[idx][m][c].sum()
+            if t1 == 0 or t0 == 0:
+                continue
+            num += on[idx][m][a].sum() * t0 / (t1 + t0)
+            den += on[idx][m][c].sum() * t1 / (t1 + t0)
+        return num / den if den > 0 else np.nan
     for rule in RULES:
         fired = res[rule].notna().to_numpy()
         stats = {}
@@ -413,6 +455,37 @@ def summarise(res: pd.DataFrame, excluded: dict, n_boot: int = 2000) -> dict:
                                                round(float(np.nanpercentile(diff, 97.5)), 3)]
         leads = res.loc[res["role"] == "adapted", f"{rule}_lead"].dropna()
         stats["all"]["median_lead_months"] = round(float(leads.median()), 1) if len(leads) else None
+        # robustness: a rule that fires less often looks more precise per story even if it does not
+        # tell the stories apart better. Month by month: how much more often does it fire for a
+        # future adaptation than for a control? (1 = no better than chance)
+        on = res[f"{rule}_months"].to_numpy(float)
+        watched = res["months_watched"].to_numpy(float)
+
+        def lift(idx):
+            a, c = y[idx], ~y[idx]
+            ra = on[idx][a].sum() / max(watched[idx][a].sum(), 1)
+            rc = on[idx][c].sum() / max(watched[idx][c].sum(), 1)
+            return ra / rc if rc > 0 else np.nan
+        lifts = np.array([lift(b) for b in boot])
+        stats["all"]["monthly_lift"] = round(float(lift(np.arange(len(res)))), 2)
+        stats["all"]["monthly_lift_ci"] = [round(float(np.nanpercentile(lifts, 2.5)), 2),
+                                           round(float(np.nanpercentile(lifts, 97.5)), 2)]
+        # the same two measures, within each format (the fair comparison, see observed_expected)
+        everyone = np.arange(len(res))
+        oe = np.array([observed_expected(fired, b) for b in boot])
+        mh = np.array([mantel_haenszel(on, watched, b) for b in boot])
+        stats["all"]["vs_chance_within_formats"] = round(float(observed_expected(fired, everyone)), 2)
+        stats["all"]["vs_chance_within_formats_ci"] = [round(float(np.nanpercentile(oe, 2.5)), 2),
+                                                       round(float(np.nanpercentile(oe, 97.5)), 2)]
+        stats["all"]["monthly_lift_within_formats"] = round(float(mantel_haenszel(on, watched, everyone)), 2)
+        stats["all"]["monthly_lift_within_formats_ci"] = [round(float(np.nanpercentile(mh, 2.5)), 2),
+                                                          round(float(np.nanpercentile(mh, 97.5)), 2)]
+        if rule == "live":
+            live_oe = oe
+        else:
+            d = oe - live_oe
+            stats["all"]["within_formats_gain_vs_live_ci"] = [round(float(np.nanpercentile(d, 2.5)), 2),
+                                                              round(float(np.nanpercentile(d, 97.5)), 2)]
         out["by_rule"][rule] = stats
     return out
 
@@ -420,13 +493,20 @@ def summarise(res: pd.DataFrame, excluded: dict, n_boot: int = 2000) -> dict:
 if __name__ == "__main__":
     titles = select_titles()
     wd = fetch_wikidata(titles)
-    if "--offline" not in sys.argv:
-        wiki = threading.Thread(target=fetch_wikipedia, args=(wd,), daemon=True)
-        wiki.start()
+    online = "--offline" not in sys.argv
+    if online and "--wikipedia-only" in sys.argv:      # Wikipedia alone (it throttles bursts)
+        fetch_wikipedia(wd)
+        sys.exit()
+    if online:
+        wiki = None
+        if "--skip-wikipedia" not in sys.argv:
+            wiki = threading.Thread(target=fetch_wikipedia, args=(wd,), daemon=True)
+            wiki.start()
         anime = fetch_anime_dates(titles)
         win = windows(titles, deal_dates(titles, anime))
         fetch_trends(win)
-        wiki.join()
+        if wiki:
+            wiki.join()
     anime = pd.read_csv(ANIME)
     deal = deal_dates(titles, anime)
     win = windows(titles, deal)
@@ -438,4 +518,10 @@ if __name__ == "__main__":
         a = s["all"]
         print(f"{rule:18} alerts {a['alerts']:4}  adapted seen {a['seen']:3}/{a['adapted']:<3}  false alarms "
               f"{a['false_alarms']:3}/{a['controls']:<3}  precision {a['precision']} {a['precision_ci']}  "
-              f"vs live {a.get('gain_vs_live_ci', '')}  lead {a['median_lead_months']}")
+              f"vs live {a.get('gain_vs_live_ci', '')}  lead {a['median_lead_months']}  "
+              f"monthly lift {a['monthly_lift']} {a['monthly_lift_ci']}")
+        print(f"{'':18} within formats: vs chance {a['vs_chance_within_formats']} "
+              f"{a['vs_chance_within_formats_ci']}  gain vs live {a.get('within_formats_gain_vs_live_ci', '')}  "
+              f"monthly lift {a['monthly_lift_within_formats']} {a['monthly_lift_within_formats_ci']}  | "
+              + "  ".join(f"{f}: {s[f]['seen']}/{s[f]['adapted']} seen, {s[f]['false_alarms']} false"
+                          for f in FORMAT.values() if f in s))

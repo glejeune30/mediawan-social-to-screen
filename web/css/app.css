@@ -300,6 +300,10 @@ tr.clickable:hover td { background: var(--surface-2); }
 table.bench td.num { font-size: 16px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 tr.row-adopted td { background: var(--warn-bg); }
 tr.row-chance td { background: var(--surface-2); border-top: 2px dashed var(--line); }
+.gain-up { color: #2E9E6A; font-weight: 700; }
+.gain-down { color: var(--coral); font-weight: 700; }
+.fmt-split { display: flex; flex-wrap: wrap; gap: 6px 22px; margin-top: 12px; font-size: 13px; color: var(--muted); }
+.fmt-split b { color: var(--text); }
 .callout.lesson { margin-bottom: 20px; font-size: 14.5px; line-height: 1.6; border-left: 4px solid var(--coral); }
 .section-title { font-family: var(--serif); font-size: 22px; margin: 34px 0 14px; }
 tr.row-adopted td:first-child { box-shadow: inset 4px 0 0 var(--coral); }
@@ -557,6 +561,8 @@ input[type=range]::-moz-range-thumb { width: 16px; height: 16px; border-radius: 
 .kv dd { margin: 0; }
 .synopsis { margin: 0; font-size: 14px; line-height: 1.6; color: var(--text); opacity: .92; }
 .pill.confirmed { --pill: #2E9E6A; --pill-text: #fff; margin-left: 6px; }
+.pill.priority { --pill: #E9A23B; --pill-text: #1F1A2E; margin-left: 6px; }
+.scard-pills .pill.priority { margin-left: 0; }
 @media (max-width: 860px) { .kv { grid-template-columns: 1fr; } }
 
 /* genres on screen */

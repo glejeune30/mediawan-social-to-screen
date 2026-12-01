@@ -90,6 +90,128 @@ function benchSection(b) {
   </section>`;
 }
 
+// The large bench's rules (scripts/run_bench_large.py), in plain words.
+const LARGE_RULES = {
+  live: ["Radar en ligne", "Dans les 10 % de son format qui gagnent le plus de fans en 3 mois, et le grand public l'ignore encore."],
+  bench: ["Règle du premier banc", "+30 % de fans en 3 mois, deux mois de suite, grand public absent."],
+  quality: ["+ bien notée", "Radar en ligne, et une note moyenne des lecteurs d'au moins 75/100."],
+  engaged: ["+ lecteurs actifs", "Radar en ligne, et une part de fans en train de la lire au-dessus de la médiane du format."],
+  sustained: ["Accélération qui dure", "Dans les 10 % au moins 3 mois sur les 4 derniers, grand public absent."],
+  big: ["+ grande communauté", "Radar en ligne, et plus de fans que la moitié des histoires du format."],
+  quality_sustained: ["Qui dure et bien notée", "Accélération qui dure, et une note d'au moins 75/100."],
+  no_filter: ["Sans le filtre grand public", "Les 10 % qui accélèrent le plus, que le grand public les connaisse ou non."],
+};
+const FMT_FR = { Manga: "Mangas", Webtoon: "Webtoons", Manhua: "Manhua" };
+const pts = (v) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(Math.round(v * 100))}`;
+const fx = (v) => (v === null || v === undefined ? "—" : v.toFixed(1).replace(".", ","));
+const fx2 = (v) => (v === null || v === undefined ? "—" : v.toFixed(2).replace(".", ","));   // intervals near 1
+
+/** The large bench: ~480 comics chosen automatically, rules fixed before fetching the data. */
+function largeBenchSection(L) {
+  if (!L) return "";
+  const all = L.by_format.all;
+  const live = L.by_rule.live.all;
+  const rows = Object.entries(L.by_rule).map(([id, r]) => {
+    const a = r.all;
+    const [name, desc] = LARGE_RULES[id] || [id, L.rules[id]];
+    const gain = a.within_formats_gain_vs_live_ci;
+    const sure = gain && (gain[0] > 0 ? "up" : gain[1] < 0 ? "down" : "");
+    const oe = a.vs_chance_within_formats, oeCi = a.vs_chance_within_formats_ci;
+    const mh = a.monthly_lift_within_formats, mhCi = a.monthly_lift_within_formats_ci;
+    return `<tr class="${id === "live" ? "row-adopted" : ""}">
+      <td><b>${esc(name)}</b>${id === "live" ? ` <span class="pill pill-sm" style="--pill:var(--coral);--pill-text:#fff">aujourd'hui</span>` : ""}
+        <div class="muted" style="font-size:12.5px">${esc(desc)}</div></td>
+      <td class="num">${a.alerts}</td>
+      <td class="num">${a.seen}/${a.adapted}</td>
+      <td class="num" style="color:var(--coral)">${a.false_alarms}/${a.controls}</td>
+      <td class="num">${pct(a.precision)}</td>
+      <td class="num">${oe ? `<b>×${fx(oe)}</b><div class="muted" style="font-size:12px">${fx2(oeCi[0])} à ${fx2(oeCi[1])}</div>` : "—"}</td>
+      <td class="num">${gain ? `<span class="${sure === "up" ? "gain-up" : sure === "down" ? "gain-down" : "muted"}">${gain[0] > 0 ? "+" : ""}${fx2(gain[0])} à ${gain[1] > 0 ? "+" : ""}${fx2(gain[1])}</span>` : "—"}</td>
+      <td class="num">${mh ? `<b>×${fx(mh)}</b><div class="muted" style="font-size:12px">${fx2(mhCi[0])} à ${fx2(mhCi[1])}</div>` : "—"}</td>
+      <td class="num">${a.median_lead_months !== null ? `${fmtMonths(a.median_lead_months)} mois` : "—"}</td></tr>`;
+  }).join("");
+  const chance = `<tr class="row-chance"><td><b>Sonner pour tout le monde</b>
+      <div class="muted" style="font-size:12.5px">La barre à battre : la part d'histoires adaptées dans le banc.</div></td>
+    <td class="num">${all.stories}</td><td class="num">${all.adapted}/${all.adapted}</td>
+    <td class="num" style="color:var(--coral)">${all.stories - all.adapted}/${all.stories - all.adapted}</td>
+    <td class="num">${pct(all.base_rate)}</td><td class="num"><b>×1</b></td><td class="num">—</td><td class="num">×1</td><td class="num">—</td></tr>`;
+  const formats = Object.keys(FMT_FR).filter((f) => L.by_format[f]?.stories);
+  return `
+  <section class="card fade-in">
+    <div class="card-head"><h2>Le grand banc : ${all.stories} mangas, webtoons et manhua choisis automatiquement</h2>
+      <span class="hint">Règles fixées avant de récupérer les données, rejouées mois par mois sur l'historique d'AniList.</span></div>
+    <div class="kpis" style="margin-bottom:14px">
+      <div class="kpi"><div class="v">${all.stories}</div><div class="l">Histoires</div><div class="s">parues en 2018–2022, les plus suivies</div></div>
+      <div class="kpi"><div class="v">${all.adapted}</div><div class="l">Adaptées en anime</div><div class="s">hasard : ${pct(all.base_rate)}</div></div>
+      <div class="kpi hot"><div class="v">×${fx(live.vs_chance_within_formats)}</div><div class="l">Radar face au hasard</div><div class="s">format par format, ${ci(live.vs_chance_within_formats_ci)}</div></div>
+      <div class="kpi"><div class="v">${live.median_lead_months !== null ? `${fmtMonths(live.median_lead_months)} mois` : "—"}</div><div class="l">D'avance (médiane)</div><div class="s">${live.seen} adaptations vues à temps</div></div>
+    </div>
+    <div class="table-wrap" style="box-shadow:none;border:1px solid var(--line)"><table class="bench">
+      <thead><tr><th>Règle</th><th>Alertes</th><th>Adaptations vues à temps</th><th>Témoins qui sonnent</th>
+        <th>Précision brute</th><th>Face au hasard, format par format</th><th>Écart avec le radar en ligne</th>
+        <th>Mois par mois</th><th>Avance médiane</th></tr></thead>
+      <tbody>${rows}${chance}</tbody></table></div>
+    <div class="fmt-split">${formats.map((f) => {
+      const b = L.by_format[f], r = L.by_rule.live[f];
+      return `<span><b>${FMT_FR[f]}</b> : ${b.stories} histoires, ${b.adapted} adaptées (hasard ${pct(b.base_rate)}) ·
+        radar en ligne ${pct(r.precision)} de précision, ${r.seen}/${r.adapted} vues</span>`;
+    }).join("")}</div>
+    <p class="muted" style="font-size:13px;margin:12px 0 0">Adaptée = un anime adapté de l'histoire est listé sur AniList ;
+      date du contrat = le jour où AniList crée la fiche de l'anime, donc à son annonce (au jour près pour Solo Leveling et
+      Viral Hit). Une alerte compte si elle arrive au moins 3 mois avant. Témoins = aucune adaptation sur AniList ni sur
+      Wikidata, suivis 46 mois après leur parution.
+      <b>Format par format</b> : la moitié des mangas du banc ont eu un anime, moins d'un webtoon sur dix ; une règle qui
+      sonne surtout pour les mangas aurait donc une meilleure précision brute sans mieux trier. Chaque règle est comparée
+      au hasard à l'intérieur de chaque format (×1 = pas mieux que le hasard), puis les formats sont combinés.
+      <b>Mois par mois</b> : combien de fois plus souvent elle sonne pour une future adaptation que pour un témoin ; une
+      règle plus rare n'y gagne rien d'office. Fourchettes à 95 % (tirages au sort des histoires) ; écart sûr en vert ou
+      en rouge, incertain en gris.</p>
+    ${largeLesson(L)}
+  </section>`;
+}
+
+const ruleName = (id) => `« ${(LARGE_RULES[id] || [id])[0]} »`;
+const ci = (c) => `entre ${fx2(c[0])} et ${fx2(c[1])}`;
+/** Variants better than chance for sure within each format (95 % interval above 1), best first. */
+const sureBetterThanChance = (L) => Object.entries(L.by_rule)
+  .filter(([id, r]) => id !== "live" && r.all.vs_chance_within_formats_ci?.[0] > 1 && r.all.monthly_lift_within_formats_ci?.[0] > 1)
+  .sort((a, b) => b[1].all.vs_chance_within_formats - a[1].all.vs_chance_within_formats).map(([id]) => id);
+
+/** The large bench's answer to "can the radar choose better?", shown at the top of the page. */
+function largeHeadline(L) {
+  const li = L?.by_rule?.live?.all;
+  if (!li) return "";
+  const best = sureBetterThanChance(L)[0];
+  const b = best && L.by_rule[best].all;
+  const beatsLive = b && b.within_formats_gain_vs_live_ci?.[0] > 0;
+  return `<div class="callout lesson fade-in"><b>Ce que le grand banc ajoute.</b> Sur ${L.by_format.all.stories} mangas,
+    webtoons et manhua choisis automatiquement, le radar en ligne voit ${li.seen} adaptations sur ${li.adapted},
+    ${fmtMonths(li.median_lead_months)} mois avant l'annonce en médiane. Mais pour dire laquelle sera adaptée, il fait à peine
+    mieux que le hasard dans chaque format : ×${fx(li.vs_chance_within_formats)} (${ci(li.vs_chance_within_formats_ci)}). ${b
+      ? `Une seule variante fait mieux que le hasard à coup sûr : ${ruleName(best)}, ×${fx(b.vs_chance_within_formats)}
+         (${ci(b.vs_chance_within_formats_ci)}), avec ${fx(b.monthly_lift_within_formats)} fois plus d'alertes par mois pour une
+         future adaptation. Elle voit en revanche ${b.seen} adaptations au lieu de ${li.seen}${beatsLive ? "" : `, et son avance
+         sur le radar en ligne n'est pas certaine (${ci(b.within_formats_gain_vs_live_ci)})`}. Le radar garde donc sa règle et
+         marque ces alertes comme <b>prioritaires</b>.`
+      : "Aucune variante ne fait mieux que le hasard à coup sûr."}</div>`;
+}
+
+/** What the large bench says, written from its numbers. */
+function largeLesson(L) {
+  const sure = sureBetterThanChance(L);
+  const better = Object.keys(L.by_rule).filter((id) => id !== "live" && L.by_rule[id].all.within_formats_gain_vs_live_ci?.[0] > 0);
+  const worse = Object.keys(L.by_rule).filter((id) => id !== "live" && L.by_rule[id].all.within_formats_gain_vs_live_ci?.[1] < 0);
+  const unsure = Object.keys(L.by_rule).filter((id) => id !== "live" && !sure.includes(id) && !better.includes(id) && !worse.includes(id));
+  return `<div class="callout" style="margin-top:14px"><b>Ce qu'on en retient.</b>
+    ${sure.length ? `Mieux que le hasard à coup sûr, format par format : ${sure.map(ruleName).join(", ")}.` : ""}
+    ${better.length ? `Mieux que le radar en ligne à coup sûr : ${better.map(ruleName).join(", ")}.` : "Mieux que le radar en ligne à coup sûr : aucune."}
+    ${worse.length ? `Nettement moins bien : ${worse.map(ruleName).join(", ")}.` : ""}
+    ${unsure.length ? `Pas de différence nette : ${unsure.map(ruleName).join(", ")}.` : ""}
+    Les mangas portent l'essentiel du test (${L.by_format.Manga?.adapted ?? 0} adaptations) ; webtoons
+    (${L.by_format.Webtoon?.adapted ?? 0}) et manhua (${L.by_format.Manhua?.adapted ?? 0}) en ont trop peu sur AniList, qui ne
+    liste que les animes : leurs adaptations en séries coréennes ou chinoises n'y figurent pas.</div>`;
+}
+
 /** The twins, tested like the rules: leave one story out, look at its 3 nearest bench stories. */
 function twinsSection(t) {
   if (!t) return "";
@@ -173,7 +295,9 @@ export function render(el, store) {
     souvent après le contrat. Le radar sert donc à <b>repérer tôt les candidates</b> ; le choix se fait ensuite sur des
     critères que le buzz ne mesure pas : droits encore libres, genre et format adaptés au catalogue de Mediawan, lecture.
     Et pour Mediawan, une histoire populaire jamais adaptée n'est pas une erreur : c'est peut-être une opportunité.</div>
+  ${largeHeadline(d.benchLarge)}
 
+  ${largeBenchSection(d.benchLarge)}
   ${benchSection(b)}
   ${twinsSection(d.twinsTest)}` : ""}
 

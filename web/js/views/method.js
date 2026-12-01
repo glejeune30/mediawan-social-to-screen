@@ -38,7 +38,13 @@ export function render(el, store) {
       activeExtensions(s).some((e) => e.points) ? ` <span class="formula-ext">+ points des extensions : ${activeExtensions(s).filter((e) => e.points).map((e) => esc(e.label)).join(", ")}</span>` : ""}</div>
     <div class="table-wrap" style="box-shadow:none;border:1px solid var(--line)"><table><tbody>
       <tr><td>${pill("Already adapted")}</td><td>Un anime est listé sur AniList, ou Wikipedia ou Wikidata signale une adaptation (série, film).</td></tr>
-      <tr><td>${pill("Act now")}</td><td>Dans les <b>${100 - s.actNowPct} %</b> qui accélèrent le plus dans leur format, et le grand public l'ignore encore${s.actNowNeedsSpread ? ", <b>et sa page Wikipedia confirme</b> (nouvelle ou en hausse)" : ""}.</td></tr>
+      <tr><td>${pill("Act now")}</td><td>Dans les <b>${100 - s.actNowPct} %</b> qui accélèrent le plus dans leur format${s.sustainMonths > 0
+        ? ` (BD et light novels : en gain de fans, <b>au moins ${s.sustainMonths} mois sur les 4 derniers</b>)` : ""}${s.bigOnly
+        ? ", avec <b>plus de fans que la moitié</b> des histoires du format" : ""}, et le grand public l'ignore encore${s.actNowNeedsSpread ? ", <b>et sa page Wikipedia confirme</b> (nouvelle ou en hausse)" : ""}.</td></tr>
+      ${s.priorityBig ? `<tr><td><span class="pill pill-sm priority" style="margin-left:0">★ prioritaire</span></td><td>Une alerte
+        « Agir maintenant » avec déjà une grande communauté pour son format (plus de fans que la moitié des BD du grand banc :
+        11 600 pour un manga, 12 100 pour un webtoon, 4 300 pour un manhua) : sur le
+        grand banc de test, la seule variante qui fait mieux que le hasard à coup sûr (1,4 fois, format par format).</td></tr>` : ""}
       <tr><td>${pill("Prepare")}</td><td>Dans les <b>${100 - s.preparePct} %</b> qui accélèrent le plus.</td></tr>
       <tr><td>${pill("Watch")}</td><td>Toutes les autres histoires suivies.</td></tr>
     </tbody></table></div>

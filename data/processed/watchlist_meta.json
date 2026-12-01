@@ -1,19 +1,21 @@
 {
   "snapshot": "2026-12-01",
   "wikipedia_last_month": "November 2026",
-  "stories": 231,
-  "books": 71,
+  "stories": 301,
+  "books": 61,
   "webtoons": 100,
   "manga": 60,
-  "with_wikipedia_page": 84,
+  "manhua": 40,
+  "light_novels": 40,
+  "with_wikipedia_page": 105,
   "status_counts": {
-    "Watch": 94,
-    "Prepare": 62,
-    "Already adapted": 53,
-    "Act now": 22
+    "Watch": 113,
+    "Already adapted": 87,
+    "Prepare": 75,
+    "Act now": 26
   },
   "sources": [
-    "AniList (webtoon fans)",
+    "AniList (fans of webtoons, manga, manhua, light novels)",
     "Open Library (book readers)",
     "Wikipedia (mainstream gauge)"
   ]

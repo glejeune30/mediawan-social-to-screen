@@ -1,8 +1,8 @@
 // View: the full watchlist, with filters, as cards or as a table, exportable as a spreadsheet.
-import { STATUSES, STATUS, STAGES, RIGHTS, WINDOWS, WINDOW } from "../config.js";
+import { STATUSES, STATUS, STAGES, RIGHTS, WINDOWS, WINDOW, FORMATS, FORMAT_KIND } from "../config.js";
 import { filtered } from "../store.js";
 import { esc, icon, pill, cover, coverArt, fmtLabel, scoreBar, rightsBadge, windowBadge } from "../ui.js";
-import { confirmed } from "../insights.js";
+import { confirmed, priorityPill } from "../insights.js";
 import { signalShort, mainstreamShort } from "./common.js";
 
 export const title = "Liste";
@@ -16,6 +16,7 @@ export function render(el, store, ctx) {
   const statuses = STATUSES.filter((s) => s.id !== "Already adapted" || !state.settings.hideAdapted);
   const thisYear = new Date().getFullYear();
   const years = [0, thisYear - 1, thisYear - 2, thisYear - 4, thisYear - 6];
+  const present = new Set(state.data.stories.map((r) => r.format));   // one button per format collected
 
   el.innerHTML = `
   <div class="page-head fade-in"><div>
@@ -26,7 +27,8 @@ export function render(el, store, ctx) {
   <div class="head-actions"><button class="btn" id="f-csv">${icon("download", 16)} Exporter en tableur</button></div></div>
   <div class="toolbar">
     <div class="seg" id="f-format">
-      ${[["all", "Tout"], ["Book", "Livres"], ["Webtoon", "Webtoons"], ["Manga", "Mangas"]].map(([v, l]) =>
+      ${[["all", "Tout"], ...Object.keys(FORMATS).filter((fm) => present.has(fm))
+        .map((fm) => [fm, FORMAT_KIND[fm].charAt(0).toUpperCase() + FORMAT_KIND[fm].slice(1)])].map(([v, l]) =>
         `<button data-v="${v}" class="${f.format === v ? "on" : ""}">${l}</button>`).join("")}
     </div>
     <div id="f-status" style="display:flex;gap:8px;flex-wrap:wrap">
@@ -93,7 +95,7 @@ function followed(f) {
 function cards(rows, suivi) {
   return `<div class="cards">${rows.map((r) => `
     <button class="scard fade-in" data-open="${esc(r.id)}">
-      <div class="scard-cover">${coverArt(r)}<span class="scard-pills">${pill(r.status, true)}${confirmed(r) ? `<span class="pill pill-sm confirmed">${icon("check", 11)}</span>` : ""}</span><div class="scard-score">${r.score}<small>/100</small></div></div>
+      <div class="scard-cover">${coverArt(r)}<span class="scard-pills">${pill(r.status, true)}${priorityPill(r, true)}${confirmed(r) ? `<span class="pill pill-sm confirmed">${icon("check", 11)}</span>` : ""}</span><div class="scard-score">${r.score}<small>/100</small></div></div>
       <div class="scard-body">
         <div class="scard-title">${esc(r.title)}</div>
         <div class="scard-meta">${esc(r.author || "Auteur inconnu")} · ${fmtLabel(r.format)}${r.year ? ` · ${r.year}` : ""}</div>
@@ -110,7 +112,7 @@ function table(rows, suivi) {
     <tbody>${rows.map((r) => `<tr class="clickable" data-open="${esc(r.id)}">
       <td style="width:58px">${cover(r, "cover-sm")}</td>
       <td><b>${esc(r.title)}</b><div class="muted" style="font-size:12.5px">${esc(r.author || "Auteur inconnu")} · ${fmtLabel(r.format)}</div></td>
-      <td>${pill(r.status, true)}</td>
+      <td>${pill(r.status, true)}${priorityPill(r, true)}</td>
       <td style="white-space:nowrap">${scoreBar(r.score)}</td>
       <td>${esc(signalShort(r))}</td>
       <td>${esc(mainstreamShort(r))}</td>

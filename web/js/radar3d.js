@@ -2,7 +2,7 @@
 // like on the 2D radar (books on the left, webtoons on the right, closer to the centre = higher
 // score) and rising as high as its score. Drag to turn it; hover a beacon for a summary, click it to
 // open the story. The colours come from the theme (CSS variables).
-import { STATUS } from "./config.js";
+import { STATUS, comicsLabel } from "./config.js";
 import { hash } from "./charts.js";
 import { esc, showTip, hideTip } from "./ui.js";
 
@@ -122,7 +122,7 @@ export function mountRadar3D(host, rows, { onOpen, animate = true } = {}) {
       p.b.screen = { x: p.hx, y: p.hy, depth: p.depth };
     }
     // sector labels, turning with the plate: drawn last, on a halo, so the beacons never hide them
-    for (const [label, ang] of [["LIVRES", (270 * Math.PI) / 180], [rows.some((x) => x.format === "Manga") ? "WEBTOONS · MANGAS" : "WEBTOONS", (90 * Math.PI) / 180]]) {
+    for (const [label, ang] of [["LIVRES", (270 * Math.PI) / 180], [comicsLabel(rows), (90 * Math.PI) / 180]]) {
       const [u, w] = split(ang);
       g.font = "700 12px 'Segoe UI', system-ui, sans-serif";
       g.globalAlpha = 0.55 + 0.45 * (1 - (w + 1) / 2 * 0.6);

@@ -2,7 +2,7 @@
 when the radar would have flagged them.
 
 A story is compared with the 19 adapted stories of the test bench on what we know at the time:
-  - format (book, webtoon; a manga counts as close to a webtoon),
+  - format (book, webtoon; a manga or a manhua counts as close to a webtoon, a web novel to a book),
   - genres (data/seeds/bench_genres.csv: AniList for webtoons, labelled by hand for books),
   - age: months since first publication,
   - mainstream: Wikipedia page or not, and its monthly views,
@@ -126,11 +126,23 @@ def radar_profiles(snapshot: pd.Timestamp) -> list[dict]:
 
 
 # ---- similarity ---------------------------------------------------------------------------------
+FAMILY = {"Book": "text", "Novel": "text", "Webtoon": "comic", "Manga": "comic", "Manhua": "comic"}
+
+
+def format_closeness(fa: str, fb: str) -> float:
+    """1 same format; 0.7 same family (webtoon, manga, manhua; or book and web novel); 0.4 a web
+    novel and a comic (web novels often become webtoons); 0 a book and a comic."""
+    if fa == fb:
+        return 1.0
+    if FAMILY.get(fa) == FAMILY.get(fb):
+        return 0.7
+    return 0.4 if "Novel" in (fa, fb) else 0.0
+
+
 def similarity(a: dict, b: dict) -> tuple[float, list[str]]:
     why = []
     parts = {}
-    fa, fb = a["format"], b["format"]
-    parts["format"] = 1.0 if fa == fb else (0.7 if "Book" not in (fa, fb) else 0.0)
+    parts["format"] = format_closeness(a["format"], b["format"])
     if parts["format"] == 1.0:
         why.append("même format")
     common = a["genres"] & b["genres"]

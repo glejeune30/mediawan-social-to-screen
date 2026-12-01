@@ -3,7 +3,7 @@
 import { STATUS, STAGES, RIGHTS, WINDOW } from "../config.js";
 import { esc, icon, pill, cover, fmtLabel, fmtDate, rightsBadge } from "../ui.js";
 import { rightsBlock, twinsBlock, contactBlock, potentialBlock, synopsisBlock } from "./drawer.js";
-import { confirmed } from "../insights.js";
+import { confirmed, priorityPill } from "../insights.js";
 
 export const title = "Dossier";
 
@@ -30,7 +30,7 @@ export function render(el, store, ctx) {
     <section class="doc-hero">
       ${r.cover ? `<img class="doc-cover" src="${esc(r.cover)}" alt="" referrerpolicy="no-referrer">` : cover(r, "doc-cover cover-ph")}
       <div>
-        <div class="doc-pills">${pill(r.status)}${confirmed(r) ? `<span class="pill pill-sm confirmed">${icon("check", 12)} confirmée</span>` : ""}
+        <div class="doc-pills">${pill(r.status)}${priorityPill(r)}${confirmed(r) ? `<span class="pill pill-sm confirmed">${icon("check", 12)} confirmée</span>` : ""}
           ${w ? `<span class="pill" style="--pill:${w.color};--pill-text:${w.text}">${esc(w.label)}</span>` : ""}</div>
         <h1>${esc(r.title)}</h1>
         <div class="doc-meta">${esc(r.author || "Auteur inconnu")} · ${fmtLabel(r.format)}${r.year ? ` · ${r.year}` : ""}

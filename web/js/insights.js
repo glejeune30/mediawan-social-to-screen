@@ -25,6 +25,11 @@ export function formatAdvice(r) {
   const x = r.x || {};
   const has = (...l) => l.some((k) => g.has(k));
   if (r.format === "Manga") return { label: "Série d'animation", why: "manga : l'anime est le débouché naturel, avec des droits souvent gérés par l'éditeur japonais" };
+  if (r.format === "Manhua") return { label: "Série d'animation", why: "manhua : la Chine l'adapte surtout en animation (donghua) ; droits souvent tenus par la plateforme de publication" };
+  if (r.format === "Novel") {
+    if (r.country === "JP") return { label: "Série d'animation", why: "light novel : le chemin habituel passe par un manga puis un anime" };
+    return { label: "Webtoon, puis série", why: "roman web : souvent adapté d'abord en webtoon, qui sert de pilote visuel (Solo Leveling, Omniscient Reader)" };
+  }
   if (r.format === "Webtoon") {
     if (has("Romance", "Drama", "Slice of Life", "Comedy") && !has("Action"))
       return { label: "Série en prises de vues réelles", why: "romance ou drame : le format des séries coréennes adaptées de webtoons" };
@@ -54,6 +59,12 @@ export const LEVELS = {
   common: { label: "courant à l'écran", tone: "info" },
   rare: { label: "encore rare à l'écran", tone: "ok" },
 };
+
+/** A priority alert: "Act now", with a community already in the bigger half of its format. */
+export const PRIORITY_HELP = "« Agir maintenant », avec déjà une grande communauté pour son format (plus de fans que la moitié des BD du grand banc de test : 11 600 pour un manga, 12 100 pour un webtoon, 4 300 pour un manhua). Sur ce banc, la seule variante qui trie mieux que le hasard.";
+export function priorityPill(r, short = false) {
+  return r.priority ? `<span class="pill pill-sm priority" title="${PRIORITY_HELP}">${short ? "★" : "★ prioritaire"}</span>` : "";
+}
 
 /** An "Act now" alert is confirmed when the story was already "Act now" at the previous collection. */
 export function confirmed(r) {

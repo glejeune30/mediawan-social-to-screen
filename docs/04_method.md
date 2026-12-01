@@ -242,6 +242,87 @@ other rather than years.
 and more Open Library books per genre: 231 stories (100 webtoons, 60 manga, 71 books), of which
 53 are already adapted (36 found through Wikidata) and 22 are "Act now".
 
+## 10. The large test bench (1 Dec, `scripts/run_bench_large.py`)
+
+**Why.** The first bench has 40 hand-picked stories: one story more or less moves precision by 5
+points, so it cannot tell a better rule from luck. The large bench is ten times bigger and chosen
+by a fixed rule.
+
+**Who.** The most popular comics on AniList first published in 2018–2022: 200 Japanese manga, 200
+Korean webtoons, 80 Chinese manhua. *Adapted*: AniList lists an anime adapted from the story; the
+date of the deal is the day AniList's entry for that anime starts its history (AniList adds an
+anime when it is announced: for Solo Leveling and Viral Hit this matches the trade-press date to the
+day; Lookism's entry only starts at release, 2.5 months late, so an alert must come at least 3
+months before that date to count). *Controls*: no anime on AniList and no film or series "based on"
+the story on Wikidata, watched 46 months after publication. Stories adapted in live action only are
+left out (their date is unknown).
+
+**Rules fixed in advance.** Eight rules, all replayed month by month with only what was known at
+the time (AniList's daily history of fans, average score and readers; English Wikipedia views).
+Their thresholds were committed before any data was fetched (commit `29213e0`). Three things changed
+after that commit, none of them a rule: the Wikipedia page now counts as existing from its first
+month with views (the creation-date API refused our requests); a month-by-month check was added
+after a dry run on half the data (see below); and the fetch can run AniList and Wikipedia apart.
+
+**The month-by-month check.** Precision per story rewards a rule that simply fires less often: a
+rare rule has not yet fired for many controls when the 46 months end. So each rule is also measured
+month by month: how many times more often it fires for a future adaptation than for a control
+(×1 = no better than chance). A rule only counts as better if both measures agree.
+
+**The format check.** About half of the manga in the bench got an anime, under a tenth of the
+webtoons: a rule that fires relatively more for manga gets a better raw precision without sorting
+any better. A second dry run showed exactly that (on the full data, "sustained" looks 3.5 points
+better overall, and no better inside the formats), so
+each rule is compared with chance *inside each format* (adapted stories among those it flags,
+divided by what picking at random in each format would give), and month by month within each
+format (Mantel–Haenszel rate ratio). These are the fair measures; raw precision is shown for
+reference only.
+
+**Results** (467 stories, 113 adapted: manga 97 of 191, webtoons 14 of 196, manhua 2 of 80; left out:
+11 adapted in live action only, 2 with too little history). 95 % intervals from resampling the
+stories (2,000 draws).
+
+| Rule | Alerts | Adaptations seen in time | Controls alerted | Raw precision | Against chance, within formats | Gain over the live rule | Month by month, within formats | Median lead |
+|---|---|---|---|---|---|---|---|---|
+| live (the radar's "Act now") | 306 | 76/113 | 230/354 | 25 % | ×1.10 (0.99–1.21) | — | ×1.19 (0.82–1.71) | 29.6 months |
+| bench (+30 % in 3 months, twice) | 426 | 101/113 | 325/354 | 24 % | ×0.98 (0.94–1.02) | −0.23 to −0.01 | ×1.30 (1.10–1.53) | 27.4 |
+| quality (score ≥ 75) | 138 | 31/113 | 107/354 | 23 % | ×1.11 (0.85–1.35) | −0.21 to +0.21 | ×1.21 (0.66–2.13) | 28.7 |
+| engaged (readers now) | 232 | 48/113 | 184/354 | 21 % | ×1.03 (0.87–1.20) | −0.20 to +0.06 | ×1.07 (0.65–1.72) | 28.5 |
+| sustained (3 of 4 months) | 184 | 52/113 | 132/354 | 28 % | ×1.15 (0.97–1.32) | −0.09 to +0.19 | ×1.23 (0.76–1.98) | 27.2 |
+| **big (bigger half of its format)** | 77 | 25/113 | 52/354 | 32 % | **×1.40 (1.08–1.75)** | 0.00 to +0.63 | **×2.23 (1.04–4.87)** | 24.6 |
+| quality + sustained | 96 | 24/113 | 72/354 | 25 % | ×1.14 (0.85–1.43) | −0.24 to +0.30 | ×1.30 (0.64–2.57) | 26.7 |
+| no mainstream filter | 310 | 77/113 | 233/354 | 25 % | ×1.08 (0.98–1.19) | −0.05 to +0.01 | ×1.25 (0.87–1.78) | 29.5 |
+
+What it says:
+
+- The live rule finds two thirds of the future adaptations (76 of 113) about **two and a half
+  years** before the announcement, but to tell which one will be adapted it is barely better than
+  chance within each format (×1.10, interval touching 1). The first bench's conclusion holds on
+  ten times more stories: the buzz builds the pool, it does not choose.
+- **An acceleration on a community that is already in the bigger half of its format** is the only
+  variant better than chance for sure, on both measures (×1.40; ×2.23 month by month). Manga: 21
+  of the 30 stories it flags were adapted (70 %, against 51 % for the whole format); webtoons: 4 of
+  30 (13 %, against 7 %). It sees only 25 adaptations instead of 76, 24.6 months ahead instead of
+29.6, and its gain
+  over the live rule is not certain (interval from 0.00). Decision: the live rule stays, and its
+  "Act now" alerts that pass this test are flagged **priority** (`priority` in
+  `src/radar/watchlist.py`, same flag in the interface). A setting makes it the only "Act now" rule.
+  "Big" uses the bench's own yardstick, its median over its last 12 months: 11,600 AniList fans for a
+  manga, 12,100 for a webtoon, 4,300 for a manhua (`big_threshold_last_12_months` in
+  `data/processed/bench_large_summary.json`). The radar's trending lists are bigger than that, so
+  their own median would be the wrong yardstick. Light novels and books were not tested: no flag.
+  On 1 December only one "Act now" story passes it: this week's fast risers are small communities.
+- A lasting acceleration, the readers' score and the share of active readers add nothing clear.
+  "Sustained" stays as an option (off by default).
+- The first bench's rule fires for almost everything (101 of 113 adaptations, 325 of 354 controls).
+
+Limits of this bench: the stories are the most popular *today*, which favours those that grew; AniList
+only lists anime, so the webtoons (14 adaptations) and manhua (2) are too few to judge, and their
+Korean and Chinese live-action series are missing (left out only when Wikidata knows them); an anime
+entry can start after the announcement (hence the 3-month margin); controls may still be adapted
+later; the mainstream filter is weaker than in the live radar (Wikipedia found through Wikidata only).
+Books are not in it: Open Library keeps no history, so they stay on the first bench.
+
 ## Known limits
 
 - **Survivorship bias**: we start from known successes. The control set is there to correct it.

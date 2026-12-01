@@ -32,6 +32,12 @@ each one a weekly emergence score and a status: **Watch**, **Prepare** or **Act 
   adaptations a median of **25 months** before the deal, but fires for 17 of 21 never-adapted hits
   too; no rule beats chance at telling which story will be bought. The radar surfaces candidates
   early; the choice rests on rights and fit (`docs/04_method.md`, section 7).
+- **Large test bench (1 Dec)**: 467 manga, webtoons and manhua chosen by a fixed rule, eight rules
+  committed before any data was fetched, replayed on AniList's history (`scripts/run_bench_large.py`).
+  The live rule sees **76 of 113** anime adaptations a median of **30 months** ahead, but is barely
+  better than chance at choosing within each format (×1.10). Only an acceleration on an already big
+  community beats chance for sure (×1.40; ×2.2 month by month), while seeing fewer adaptations: the
+  radar keeps its rule and flags those alerts as **priority** (`docs/04_method.md`, section 10).
 - On the Grill 1 deck, speaker script and Q&A prep (`presentation/`).
 - **Story Radar interface** (`web/`), running on live public data without API keys.
 
@@ -66,7 +72,8 @@ by a small Python server (`server.py`, standard library only). In French, for th
   films and series adapted from books, manga and webtoons came out by genre, from Wikidata).
 - **Comparer**: up to 3 stories side by side. **Buying window** on every story (open, closing,
   already well known, deal reported?, too early, closed): a landmark for the team, not a score.
-- **Tests**: the backtest on four past adaptations and the false-alarm test.
+- **Tests**: the large test bench (467 comics), the test bench (40 stories), the twins' test, the
+  backtest on four past adaptations and the false-alarm test.
 - **Méthode**: the three questions, the formula and the status rules with the current values,
   the sources and the limits.
 - **Réglages**: every rule of the radar is a setting (weights, thresholds, scope), with three
@@ -76,7 +83,8 @@ by a small Python server (`server.py`, standard library only). In French, for th
 
 The browser recomputes the scores itself, so every setting changes the result at once. With the
 reference settings it gives exactly the Python results (same scores and statuses for the 231
-stories). Live sources: **AniList** (webtoon fans), **Open Library** (book readers),
+stories). Live sources: **AniList** (fans of webtoons, manga, manhua and Japanese light novels),
+**Open Library** (book readers),
 **Wikipedia** (mainstream gauge). Rights and potential (`scripts/run_enrich.py`): **Wikidata**
 (existing or announced adaptations, book series), **MangaUpdates** (foreign licences, chapters),
 **Open Library** editions (translations), and the RSS feeds of **Deadline, Variety, The Hollywood
@@ -129,6 +137,8 @@ scripts/export_web_data.py writes web/data/radar.json, the data of the interface
 scripts/run_poc.py         collects data and runs the backtest
 scripts/run_control_test.py  false-alarm test on stories never adapted
 scripts/run_bench.py       test bench: every rule replayed on 19 adapted and 21 never-adapted stories
+scripts/run_bench_large.py large test bench: ~480 manga, webtoons and manhua chosen by a fixed rule,
+                           eight rules fixed in advance and replayed on AniList's history
 server.py                  serves the interface on http://localhost:8600, runs the data refresh
 web/                       Story Radar interface (HTML, CSS, JS); how to extend it: web/README.md
   js/extensions/           one idea per file, switched on in the settings

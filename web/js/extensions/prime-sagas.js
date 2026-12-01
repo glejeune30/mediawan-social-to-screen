@@ -9,7 +9,7 @@ export default {
   settings: [
     { key: "sagaBooks", type: "select", label: "Livres : série d'au moins", default: 3,
       options: [[2, "2 tomes"], [3, "3 tomes"], [5, "5 tomes"]] },
-    { key: "sagaChapters", type: "select", label: "Webtoons : au moins", default: 100,
+    { key: "sagaChapters", type: "select", label: "BD et light novels : au moins", default: 100,
       options: [[50, "50 chapitres"], [100, "100 chapitres"], [200, "200 chapitres"]] },
     { key: "sagaPoints", type: "range", min: 0, max: 20, step: 1, unit: " pts", default: 6, label: "Bonus" },
   ],

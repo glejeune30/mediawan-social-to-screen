@@ -49,7 +49,13 @@ DEAL_WORDS = re.compile(r"\b(option|optioned|options|rights|adapt|adaptation|ada
 
 def _get(url: str, **kw) -> requests.Response:
     for attempt in range(4):
-        r = requests.get(url, headers=HEADERS, timeout=(10, 60), **kw)
+        try:
+            r = requests.get(url, headers=HEADERS, timeout=(10, 60), **kw)
+        except requests.ConnectionError:   # a short network cut: wait and try again
+            if attempt == 3:
+                raise
+            time.sleep(15 * (attempt + 1))
+            continue
         if r.status_code not in (429, 503):
             return r
         time.sleep(10 * (attempt + 1))
@@ -133,10 +139,12 @@ def mangaupdates(webtoons: pd.DataFrame) -> pd.DataFrame:
             print(f"   mangaupdates: {r.title}: {e}")
             continue
         best = None
+        # a web novel and its webtoon often share a title: match the right kind of work
+        kinds = ("Novel",) if getattr(r, "format", "") == "Novel" else ("Manhwa", "Manhua", "Manga", "OEL")
         for x in res:
             rec = x["record"]
             names = [rec.get("title", ""), x.get("hit_title", "")]   # hit_title: the name that matched
-            if rec.get("type") in ("Manhwa", "Manhua", "Manga", "OEL") and any(
+            if rec.get("type") in kinds and any(
                     isinstance(n, str) and _norm(n) == _norm(r.title) for n in names):
                 best = rec
                 break

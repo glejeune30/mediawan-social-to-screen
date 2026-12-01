@@ -31,14 +31,34 @@ def _session() -> requests.Session:
     return _SESSION
 
 
+_REFUSED = {"api": False}
+
+
+def refused() -> bool:
+    """True once Wikipedia's API kept answering 429 in this run (we then stop asking it)."""
+    return _REFUSED["api"]
+
+
 def _get(url: str, params: dict | None = None, retries: int = 5) -> requests.Response:
-    """GET with polite back-off: Wikimedia answers 429 when called too fast."""
+    """GET with polite back-off: Wikimedia answers 429 when called too fast. If its API keeps
+    refusing, stop calling it for the rest of the run (the next collection asks again)."""
+    api = "api.php" in url
+    if api and _REFUSED["api"]:
+        raise requests.HTTPError("Wikipedia's API refused earlier requests in this run")
     for attempt in range(retries):
-        r = _session().get(url, params=params, timeout=30)
+        try:
+            r = _session().get(url, params=params, timeout=30)
+        except requests.ConnectionError:   # a short network cut: wait and try again
+            if attempt == retries - 1:
+                raise
+            time.sleep(10 * (attempt + 1))
+            continue
         if r.status_code != 429:
-            time.sleep(0.5 if "api.php" in url else 1.0)  # stay well under the rate limits
+            time.sleep(0.5 if api else 1.0)  # stay well under the rate limits
             return r
         time.sleep(5 * (attempt + 1))
+    if api:
+        _REFUSED["api"] = True
     return r
 
 

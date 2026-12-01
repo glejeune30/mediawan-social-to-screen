@@ -1,5 +1,5 @@
 // Story Radar — hand-made SVG charts (no library): polar radar, map, line, bars, timeline, ring.
-import { STATUS, PALETTE } from "./config.js";
+import { STATUS, PALETTE, comicsLabel } from "./config.js";
 import { awareness, k } from "./scoring.js";
 import { esc, nf, fmtMonths } from "./ui.js";
 
@@ -45,7 +45,7 @@ export function polarRadar(rows, { sweep = true } = {}) {
     ${sweep ? `<g class="sweep"><path d="${wedge}" fill="url(#polar-sweep)"/>
       <line x1="${cx}" y1="${cy}" x2="${cx}" y2="${cy - R}" class="sweep-line"/></g>` : ""}
     <text x="${cx - R * 0.72}" y="${cy - R * 0.92}" class="half-label" text-anchor="middle">LIVRES</text>
-    <text x="${cx + R * 0.72}" y="${cy - R * 0.92}" class="half-label" text-anchor="middle">${rows.some((x) => x.format === "Manga") ? "WEBTOONS · MANGAS" : "WEBTOONS"}</text>
+    <text x="${cx + R * 0.72}" y="${cy - R * 0.92}" class="half-label" text-anchor="middle">${comicsLabel(rows)}</text>
     ${dots}
     <circle cx="${cx}" cy="${cy}" r="5" style="fill:var(--text)"/>
   </svg>`;
