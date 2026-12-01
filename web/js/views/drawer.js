@@ -1,7 +1,7 @@
 // The story page, opened as a panel on the right.
-import { STATUS, STAGES, RIGHTS } from "../config.js";
+import { STATUS, STAGES, RIGHTS, WINDOW } from "../config.js";
 import { lineChart, barChart, scoreRing } from "../charts.js";
-import { esc, icon, pill, cover, fmtLabel, fmtDate, nf } from "../ui.js";
+import { esc, icon, pill, cover, fmtLabel, fmtDate, nf, toast } from "../ui.js";
 
 const panel = () => document.querySelector("#drawer .drawer-panel");
 let current = null;   // id of the story shown
@@ -44,8 +44,12 @@ export function openStory(store, id) {
         <h2>${esc(r.title)}</h2>
         <div class="d-meta">${esc(r.author || "Auteur inconnu")} · ${fmtLabel(r.format)}${r.year ? ` · première publication ${r.year}` : ""}</div>
         <div class="d-tags">${r.genres.map((g) => `<span class="tag">${esc(g)}</span>`).join("")}</div>
-        <button class="btn d-follow ${f ? "on" : ""}" id="d-follow">${icon(f ? "check" : "bookmark", 16)}
-          ${f ? `Suivie · ${esc(STAGES.find((x) => x.id === f.stage)?.label || "")}` : "Suivre"}</button>
+        <div class="d-actions">
+          <button class="btn d-follow ${f ? "on" : ""}" id="d-follow">${icon(f ? "check" : "bookmark", 16)}
+            ${f ? `Suivie · ${esc(STAGES.find((x) => x.id === f.stage)?.label || "")}` : "Suivre"}</button>
+          <button class="btn d-follow ${store.state.compare.includes(id) ? "on-soft" : ""}" id="d-compare">${icon("columns", 16)}
+            ${store.state.compare.includes(id) ? "Dans la comparaison" : "Comparer"}</button>
+        </div>
       </div>
       <button class="d-close" aria-label="Fermer">${icon("close", 18)}</button>
     </div>
@@ -54,6 +58,9 @@ export function openStory(store, id) {
         <div><div class="muted" style="font-size:13px">Score d'émergence${r.extras.length
           ? ` · dont ${r.score - r.baseScore >= 0 ? "+" : ""}${r.score - r.baseScore} par les extensions` : ""}</div>
         <div class="todo"><b>Que faire :</b> ${esc(st.help)}</div></div></div>
+      ${WINDOW[r.window] ? `<div class="d-window" style="--w:${WINDOW[r.window].color}">
+        <span class="pill pill-sm" style="--pill:${WINDOW[r.window].color};--pill-text:${WINDOW[r.window].text}">${esc(WINDOW[r.window].label)}</span>
+        <span><b>Fenêtre d'achat.</b> ${esc(WINDOW[r.window].help)}</span></div>` : ""}
       ${f ? followBlock(f) : ""}
       <div><h3>Pourquoi ce statut</h3><ul class="reasons">${r.reasons.map((t) => `<li>${esc(t)}</li>`).join("")}</ul></div>
       <div class="parts"><h3>D'où vient le score</h3>
@@ -90,6 +97,10 @@ export function openStory(store, id) {
     setTimeout(() => panel().querySelector(".follow")?.scrollIntoView({ behavior: "smooth", block: "nearest" }), 50);
   };
   const refresh = () => { const top = p.scrollTop; openStory(store, id); panel().scrollTop = top; };
+  p.querySelector("#d-compare").onclick = () => {
+    if (!store.toggleCompare(id)) { toast("La comparaison est pleine : 3 histoires au plus"); return; }
+    refresh();
+  };
   p.querySelectorAll("[data-stage]").forEach((b) => { b.onclick = () => { store.setSuivi(id, { stage: b.dataset.stage, followedStatus: r.status }); refresh(); }; });
   p.querySelector("#d-rights")?.addEventListener("change", (e) => { store.setSuivi(id, { rights: e.target.value, followedStatus: r.status }); refresh(); });
   // text fields: saved half a second after the last key

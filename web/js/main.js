@@ -9,9 +9,11 @@ import * as suivi from "./views/suivi.js";
 import * as tests from "./views/tests.js";
 import * as methode from "./views/method.js";
 import * as reglages from "./views/settings.js";
+import * as comparer from "./views/compare.js";
 
 // To add a page: write views/<name>.js with render(el, store, ctx), import it, add it here and in NAV.
-const VIEWS = { radar, liste, suivi, tests, methode, reglages };
+// ("comparer" is not in the menu: it opens from the comparison tray.)
+const VIEWS = { radar, liste, suivi, tests, methode, reglages, comparer };
 
 async function loadData() {
   const res = await fetch("data/radar.json", { cache: "no-store" });
@@ -43,13 +45,16 @@ async function boot() {
     current = { id, api: VIEWS[id].render(viewEl, store, ctx) || null };
     document.title = `${VIEWS[id].title} · Story Radar`;
     window.scrollTo({ top: 0 });
+    comparer.tray(store);
   }
 
   store.subscribe((what) => {
     if (!current) return;
+    if (what === "compare") comparer.tray(store);
     if (what === "settings" && current.id === "reglages") { current.api?.update?.(); return; }
     if (what === "filters" && current.id !== "liste") return;
-    if (what === "suivi" && current.id !== "suivi" && current.id !== "liste") return;
+    if (what === "suivi" && !["suivi", "liste", "comparer"].includes(current.id)) return;
+    if (what === "compare" && current.id !== "comparer") return;
     current = { id: current.id, api: VIEWS[current.id].render(viewEl, store, ctx) || null };
     if (what === "data") snap();
   });

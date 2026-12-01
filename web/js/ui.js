@@ -40,6 +40,13 @@ const ICONS = {
   layers: '<path d="M12 4l8.5 4.5L12 13 3.5 8.5z"/><path d="M3.5 12.5L12 17l8.5-4.5"/><path d="M3.5 16.5L12 21l8.5-4.5"/>',
   target: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" fill="currentColor"/>',
   history: '<path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4.5h4.5"/><path d="M12 8v4l3 2"/>',
+  columns: '<rect x="3.5" y="4.5" width="7" height="15" rx="1.5"/><rect x="13.5" y="4.5" width="7" height="15" rx="1.5"/>',
+};
+
+/** The buying-window badge of a story (see buyingWindow in scoring.js). */
+export const windowBadge = (id, windows) => {
+  const w = windows.find((x) => x.id === id);
+  return w ? `<span class="pill pill-sm win" style="--pill:${w.color};--pill-text:${w.text}" title="${esc(w.help)}">${esc(w.label)}</span>` : "";
 };
 
 /** A small coloured badge: the rights status of a followed story. */

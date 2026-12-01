@@ -189,7 +189,14 @@ Wikidata confirmed 5 adaptations already flagged by AniList or Wikipedia, no new
 archived, none naming a story of the radar yet.
 
 None of these enter the base score: they are shown on each story page, used by the team's
-follow-up board, and can add points through extensions (off by default). Like any new source, they
+follow-up board, and can add points through extensions (off by default).
+
+**Buying window** (interface, `buyingWindow` in `web/js/scoring.js`): a landmark for the team,
+not a prediction and not part of the score. Closed (adapted) › deal reported? (trade press) ›
+already well known (top 10 % community: 50,000 AniList fans or 1,000 "want to read" on Open
+Library, or 30,000 Wikipedia views a month) › too early (acceleration below the "Prepare"
+threshold) › open (accelerating, mainstream unaware, no spreading yet) › closing. This week: 37
+open, 2 closing, 10 already well known, 46 too early, 10 closed. Like any new source, they
 go through the test bench before changing the rules.
 
 ## Known limits

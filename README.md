@@ -56,6 +56,8 @@ by a small Python server (`server.py`, standard library only). In French, for th
   community and Wikipedia curves, the story's history, links to check the rights.
 - **Suivi**: the team's board (spotted, read, rights checked, proposed, dropped), with the rights
   status and notes of each story; exportable to share. The list exports to a spreadsheet.
+- **Comparer**: up to 3 stories side by side. **Buying window** on every story (open, closing,
+  already well known, deal reported?, too early, closed): a landmark for the team, not a score.
 - **Tests**: the backtest on four past adaptations and the false-alarm test.
 - **Méthode**: the three questions, the formula and the status rules with the current values,
   the sources and the limits.

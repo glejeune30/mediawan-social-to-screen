@@ -1,7 +1,7 @@
 // View: the full watchlist, with filters, as cards or as a table, exportable as a spreadsheet.
-import { STATUSES, STATUS, STAGES, RIGHTS } from "../config.js";
+import { STATUSES, STATUS, STAGES, RIGHTS, WINDOWS, WINDOW } from "../config.js";
 import { filtered } from "../store.js";
-import { esc, icon, pill, cover, coverArt, fmtLabel, scoreBar, rightsBadge } from "../ui.js";
+import { esc, icon, pill, cover, coverArt, fmtLabel, scoreBar, rightsBadge, windowBadge } from "../ui.js";
 import { signalShort, mainstreamShort } from "./common.js";
 
 export const title = "Liste";
@@ -36,6 +36,7 @@ export function render(el, store, ctx) {
     <select id="f-year" aria-label="Année de parution">
       ${years.map((y) => `<option value="${y}" ${f.yearMin === y ? "selected" : ""}>${y ? `Parues depuis ${y}` : "Toutes les années"}</option>`).join("")}
     </select>
+    <span class="chip ${f.windowOpen ? "on" : ""}" id="f-window" title="${esc(WINDOW.open.help)}"><i style="background:${WINDOW.open.color}"></i>Fenêtre ouverte</span>
     <span class="chip ${f.followedOnly ? "on" : ""}" id="f-followed">${icon("bookmark", 14)} Suivies</span>
     <select id="f-sort" aria-label="Trier">
       ${[["status", "Trier : statut puis score"], ["score", "Trier : score"], ["accel", "Trier : accélération"], ["title", "Trier : titre"]]
@@ -66,6 +67,7 @@ export function render(el, store, ctx) {
   el.querySelector("#f-sort").onchange = (e) => store.setFilters({ sort: e.target.value });
   el.querySelector("#f-year").onchange = (e) => store.setFilters({ yearMin: Number(e.target.value) });
   el.querySelector("#f-followed").onclick = () => store.setFilters({ followedOnly: !state.filters.followedOnly });
+  el.querySelector("#f-window").onclick = () => store.setFilters({ windowOpen: !state.filters.windowOpen });
   el.querySelector("#f-csv").onclick = () => exportCsv(filtered(state), state.suivi);
   el.querySelectorAll("#f-status .chip").forEach((c) => { c.onclick = () => {
     const s = new Set(state.filters.statuses);
@@ -93,7 +95,7 @@ function cards(rows, suivi) {
         <div class="scard-title">${esc(r.title)}</div>
         <div class="scard-meta">${esc(r.author || "Auteur inconnu")} · ${fmtLabel(r.format)}${r.year ? ` · ${r.year}` : ""}</div>
         <div class="scard-why">${esc(r.reasons[0])}</div>
-        <div class="scard-tags">${followed(suivi[r.id])}${r.x?.press?.length ? `<span class="tag tag-warn">${icon("news", 12)} presse</span>` : ""}
+        <div class="scard-tags">${windowBadge(r.window, WINDOWS)}${followed(suivi[r.id])}
           ${r.genres.slice(0, 3).map((g) => `<span class="tag">${esc(g)}</span>`).join("")}</div>
       </div>
     </button>`).join("")}</div>`;
@@ -101,7 +103,7 @@ function cards(rows, suivi) {
 
 function table(rows, suivi) {
   return `<div class="table-wrap"><table>
-    <thead><tr><th></th><th>Histoire</th><th>Statut</th><th>Score</th><th>Communauté</th><th>Grand public</th><th>Suivi</th></tr></thead>
+    <thead><tr><th></th><th>Histoire</th><th>Statut</th><th>Score</th><th>Communauté</th><th>Grand public</th><th>Fenêtre</th><th>Suivi</th></tr></thead>
     <tbody>${rows.map((r) => `<tr class="clickable" data-open="${esc(r.id)}">
       <td style="width:58px">${cover(r, "cover-sm")}</td>
       <td><b>${esc(r.title)}</b><div class="muted" style="font-size:12.5px">${esc(r.author || "Auteur inconnu")} · ${fmtLabel(r.format)}</div></td>
@@ -109,19 +111,20 @@ function table(rows, suivi) {
       <td style="white-space:nowrap">${scoreBar(r.score)}</td>
       <td>${esc(signalShort(r))}</td>
       <td>${esc(mainstreamShort(r))}</td>
+      <td>${windowBadge(r.window, WINDOWS)}</td>
       <td>${suivi[r.id] ? `${followed(suivi[r.id])}<br>${rightsBadge(suivi[r.id].rights, RIGHTS)}` : `<span class="muted">—</span>`}</td>
     </tr>`).join("")}</tbody></table></div>`;
 }
 
 /** The stories shown, as a CSV file that opens in Excel (semicolons, UTF-8 with BOM). */
 function exportCsv(rows, suivi) {
-  const head = ["Titre", "Auteur", "Format", "Année", "Statut", "Score", "Pourquoi", "Grand public",
-    "Adaptation", "Suivi", "Droits", "Note de l'équipe", "Lien"];
+  const head = ["Titre", "Auteur", "Format", "Année", "Statut", "Score", "Fenêtre d'achat", "Pourquoi",
+    "Grand public", "Adaptation", "Suivi", "Droits", "Note de l'équipe", "Lien"];
   const cell = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
   const lines = rows.map((r) => {
     const f = suivi[r.id];
     return [r.title, r.author, fmtLabel(r.format), r.year || "", STATUS[r.status].label, r.score,
-      r.reasons[0], mainstreamShort(r), r.adaptation || "",
+      WINDOW[r.window]?.label || "", r.reasons[0], mainstreamShort(r), r.adaptation || "",
       f ? STAGES.find((s) => s.id === f.stage)?.label : "", f ? RIGHTS.find((x) => x.id === f.rights)?.label : "",
       f?.note || "", r.src].map(cell).join(";");
   });

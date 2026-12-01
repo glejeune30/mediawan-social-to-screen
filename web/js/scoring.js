@@ -85,6 +85,7 @@ export function scoreAll(stories, s) {
       if (res && Number(res.points)) r.extras.push({ id: e.id, label: e.label, points: Number(res.points), reason: res.reason || e.label });
     }
     r.score = clip(r.baseScore + r.extras.reduce((t, x) => t + x.points, 0), 0, 100);
+    r.window = buyingWindow(r, s);
     r.reasons = reasons(r);
   }
   const order = { "Act now": 0, Prepare: 1, Watch: 2, "Already adapted": 3 };
@@ -119,6 +120,18 @@ function reasons(r) {
   else out.push("Aucune adaptation listée sur Wikipedia : vérifier les droits auprès de l'éditeur");
   for (const x of r.extras) out.push(`${x.reason} (${x.points > 0 ? "+" : ""}${x.points} pts, extension « ${x.label} »)`);
   return out;
+}
+
+/** Buying window: is it the moment to buy? A landmark for the team, it does not change the score.
+ *  closed (adapted) > check (deal words in the trade press) > late (already big or well known)
+ *  > early (not accelerating) > open (accelerating, mainstream unaware, not spreading yet) > closing */
+export function buyingWindow(r, s) {
+  if (r.adapted) return "closed";
+  if (r.x?.press?.length) return "check";
+  const big = r.format === "Webtoon" ? (r.s.fansNow ?? 0) >= s.windowFans : (r.s.wantToRead ?? 0) >= s.windowReaders;
+  if ((r.s.wikiViews ?? 0) >= s.windowViews || big) return "late";
+  if (r.accel < s.preparePct / 100) return "early";
+  return r.unknown && !r.spreading ? "open" : "closing";
 }
 
 export function counts(scored) {

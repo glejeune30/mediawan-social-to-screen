@@ -19,7 +19,8 @@ export function createStore(data) {
     data,
     settings: loadSettings(),
     filters: { q: "", format: "all", statuses: new Set(["Act now", "Prepare", "Watch"]), genres: new Set(),
-               sort: "status", layout: "cards", yearMin: 0, followedOnly: false },
+               sort: "status", layout: "cards", yearMin: 0, followedOnly: false, windowOpen: false },
+    compare: JSON.parse(sessionStorage.getItem("storyRadar.compare") || "[]"),   // up to 3 ids
     scored: [],
     suivi: {},            // story id -> { stage, rights, note, reason, followedStatus, updated }
     suiviMode: "local",   // "server": data/team/suivi.json ; "local": this browser only
@@ -88,6 +89,16 @@ export function createStore(data) {
       saveSuivi(); emit("suivi");
     },
     replaceSuivi(all) { state.suivi = all; saveSuivi(); emit("suivi"); },
+    /** Adds or removes a story from the comparison (3 at most). Returns false when full. */
+    toggleCompare(id) {
+      const i = state.compare.indexOf(id);
+      if (i >= 0) state.compare.splice(i, 1);
+      else if (state.compare.length >= 3) return false;
+      else state.compare.push(id);
+      sessionStorage.setItem("storyRadar.compare", JSON.stringify(state.compare));
+      emit("compare");
+      return true;
+    },
   };
 }
 
@@ -101,6 +112,7 @@ export function filtered(state) {
     && (!f.genres.size || r.genres.some((g) => f.genres.has(g)))
     && (!f.yearMin || (r.year && r.year >= f.yearMin))
     && (!f.followedOnly || state.suivi[r.id])
+    && (!f.windowOpen || r.window === "open")
     && (!q || r.title.toLowerCase().includes(q) || r.author.toLowerCase().includes(q)));
   if (f.sort === "score") rows = [...rows].sort((a, b) => b.score - a.score);
   if (f.sort === "accel") rows = [...rows].sort((a, b) => b.accel - a.accel);

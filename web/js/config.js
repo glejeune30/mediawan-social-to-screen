@@ -34,7 +34,26 @@ export const CORE_DEFAULTS = {
   showBooks: true, showWebtoons: true, hideAdapted: true,
   minFans: 0, minReaders: 0,
   radarSweep: true,
+  // buying window: above these sizes a story is already well known, its rights likely expensive
+  windowFans: 50000, windowReaders: 1000, windowViews: 30000,
 };
+
+// The buying window: a landmark for the team, not a prediction (it does not change the score).
+export const WINDOWS = [
+  { id: "open", label: "Fenêtre ouverte", color: "#2E9E6A", text: "#FFFFFF",
+    help: "Elle accélère et le grand public ne la connaît pas encore : le moment où les droits coûtent le moins." },
+  { id: "closing", label: "Se referme", color: "#E9A23B", text: "#1F1A2E",
+    help: "Elle accélère et commence à se faire connaître : les droits vont devenir plus chers." },
+  { id: "check", label: "Contrat signalé ?", color: "#FF5A4E", text: "#FFFFFF",
+    help: "La presse professionnelle la cite avec des mots de contrat : vérifier avant d'aller plus loin." },
+  { id: "late", label: "Déjà connue", color: "#8E74C2", text: "#FFFFFF",
+    help: "Communauté ou notoriété déjà grandes : droits probablement chers, ou déjà discutés." },
+  { id: "early", label: "Trop tôt", color: "#DAD6E2", text: "#6B6680",
+    help: "Pas encore d'accélération nette : à garder à l'œil." },
+  { id: "closed", label: "Fermée", color: "#DAD6E2", text: "#6B6680",
+    help: "Une adaptation existe déjà ou est annoncée." },
+];
+export const WINDOW = Object.fromEntries(WINDOWS.map((w) => [w.id, w]));
 
 // ... plus, for each extension, its on/off switch ("ext_<id>") and the defaults of its own settings.
 export const DEFAULT_SETTINGS = {
@@ -81,6 +100,16 @@ export const SETTINGS_SCHEMA = [
     options: [[0, "tous"], [1000, "1 000 fans"], [5000, "5 000 fans"], [20000, "20 000 fans"]] },
   { group: "Périmètre", key: "minReaders", type: "select", label: "Livres : au moins",
     options: [[0, "tous"], [20, "20 lecteurs"], [100, "100 lecteurs"], [500, "500 lecteurs"]] },
+
+  { group: "Fenêtre d'achat", key: "windowFans", type: "select", label: "Webtoon déjà connu à partir de",
+    options: [[20000, "20 000 fans"], [50000, "50 000 fans"], [100000, "100 000 fans"]],
+    help: "Sur AniList. 50 000 = les 10 % les plus suivis cette semaine." },
+  { group: "Fenêtre d'achat", key: "windowReaders", type: "select", label: "Livre déjà connu à partir de",
+    options: [[500, "500 « à lire »"], [1000, "1 000 « à lire »"], [5000, "5 000 « à lire »"]],
+    help: "Sur Open Library. 1 000 = environ les 10 % les plus attendus." },
+  { group: "Fenêtre d'achat", key: "windowViews", type: "select", label: "Grand public à partir de",
+    options: [[10000, "10 000 vues / mois"], [30000, "30 000 vues / mois"], [100000, "100 000 vues / mois"]],
+    help: "Vues Wikipedia en anglais. La fenêtre est un repère pour l'équipe : elle ne change pas le score." },
 
   { group: "Affichage", key: "radarSweep", type: "toggle", label: "Animation du radar" },
 ];

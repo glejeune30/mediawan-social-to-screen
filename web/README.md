@@ -130,6 +130,17 @@ chez un collègue (pour chaque histoire, la mise à jour la plus récente est ga
 
 La liste peut être exportée en tableur (bouton **Exporter en tableur**, s'ouvre dans Excel).
 
+**Comparer** : le bouton de la fiche ajoute l'histoire à une comparaison (3 au plus) ; un bandeau
+en bas de l'écran la rappelle, et la page Comparer les met côte à côte (score, accélération,
+grand public, droits, potentiel, suivi).
+
+**Fenêtre d'achat** : un repère pour l'équipe, calculé dans `scoring.js` (`buyingWindow`), qui ne
+change pas le score. Fermée (déjà adaptée) › Contrat signalé ? (presse) › Déjà connue (grande
+communauté ou plus de 30 000 vues Wikipedia par mois) › Trop tôt (pas d'accélération nette) ›
+Fenêtre ouverte (elle accélère, le grand public l'ignore) › Se referme (elle commence à se faire
+connaître). Les seuils se règlent dans Réglages › Fenêtre d'achat ; la liste peut ne montrer que
+les fenêtres ouvertes.
+
 ## Les données de droits et de potentiel
 
 `scripts/run_enrich.py` (lancé après chaque collecte) complète chaque histoire avec des sources
