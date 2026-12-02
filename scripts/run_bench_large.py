@@ -47,13 +47,14 @@ AniList does not list, so the reference undercounts their adaptations.
     or listed as the story's derivative work, P4969): one of LIVE_TYPES below and not an animation
     (no type or genre in ANIMATED).
   - The story's Wikidata item is found by its AniList ID (P8731), else its MyAnimeList ID (P4087),
-    else its exact English or romaji title among comics items (COMICS).
+    else its exact title (original, English or romaji) among comics items (COMICS); a title that
+    matches several comics items stays unmatched.
   - Date of the deal for a live-action adaptation: the day its Wikidata item was created, or 6
     months before its first release if that is earlier (items are often created at the
     announcement, sometimes later). With an anime too, the earliest date counts. The same 3-month
     margin applies.
-  - Same stories, same months, same rules and measures. A story adapted with no usable date stays
-    out.
+  - Same stories, same signals (the reference's fans and Wikipedia views), same rules and measures:
+    only who counts as adapted, and when, changes. A story adapted with no usable date stays out.
 
 Run:  python scripts/run_bench_large.py            fetch what is missing (about 45 minutes the first time)
       python scripts/run_bench_large.py --offline  compute from the saved data only
@@ -67,6 +68,7 @@ Outputs: data/raw/bench_large_*.csv, data/processed/bench_large_results.csv,
 from __future__ import annotations
 
 import json
+import re
 import sys
 import threading
 import time
@@ -132,6 +134,10 @@ TRENDS = RAW / "bench_large_trends.csv"
 WIKIDATA = RAW / "bench_large_wikidata.csv"
 WIKI = RAW / "bench_large_wiki.csv"
 VIEWS = RAW / "bench_large_views.csv"
+IDS = RAW / "bench_large_ids.csv"               # complement: MyAnimeList id and the three titles
+ITEMS = RAW / "bench_large_items.csv"           # complement: the story's Wikidata item, and how found
+LIVE = RAW / "bench_large_screen_works.csv"     # complement: works based on each story
+CREATED = RAW / "bench_large_created.csv"       # complement: creation day of their Wikidata items
 
 LIST_QUERY = """
 query ($page: Int, $c: CountryCode, $gt: FuzzyDateInt, $lt: FuzzyDateInt) {
@@ -322,6 +328,182 @@ def fetch_wikipedia(wd: pd.DataFrame) -> None:
             print(f"   wikipedia: {k + 1}/{len(todo)}", flush=True)
 
 
+# ---- complement: films and series in live action (Wikidata) ------------------------------------
+IDS_QUERY = """query ($ids: [Int]) { Page(perPage: 50) {
+  media(id_in: $ids, type: MANGA) { id idMal countryOfOrigin title { english romaji native } } } }"""
+SEARCH_LANG = {"KR": "ko", "JP": "ja", "CN": "zh", "TW": "zh"}
+
+
+def sparql(query: str) -> list[dict]:
+    for attempt in range(4):
+        r = requests.get("https://query.wikidata.org/sparql", params={"query": query, "format": "json"},
+                         headers={"User-Agent": USER_AGENT}, timeout=120)
+        if r.ok:
+            time.sleep(1)
+            return r.json()["results"]["bindings"]
+        time.sleep(20 * (attempt + 1))
+    r.raise_for_status()
+    return []
+
+
+def wikidata_api(params: dict) -> dict:
+    for wait in (0, 20, 60, 120):
+        time.sleep(wait)
+        r = requests.get("https://www.wikidata.org/w/api.php", params={**params, "format": "json"},
+                         headers={"User-Agent": USER_AGENT}, timeout=60)
+        if r.status_code != 429:
+            r.raise_for_status()
+            time.sleep(0.4)
+            return r.json()
+    r.raise_for_status()
+    return {}
+
+
+def entity(binding: dict, key: str) -> str | None:
+    v = binding.get(key, {}).get("value")
+    return v.rsplit("/", 1)[-1] if v else None
+
+
+def norm(text) -> str:
+    return re.sub(r"[\W_]+", "", text.casefold()) if isinstance(text, str) else ""
+
+
+def fetch_ids(titles: pd.DataFrame) -> pd.DataFrame:
+    if IDS.exists():
+        return pd.read_csv(IDS)
+    rows, ids = [], titles["id"].astype(int).tolist()
+    for k in range(0, len(ids), 50):
+        for m in anilist._post(IDS_QUERY, {"ids": ids[k:k + 50]})["Page"]["media"]:
+            rows.append({"id": m["id"], "mal": m["idMal"], "country": m["countryOfOrigin"], **m["title"]})
+    df = pd.DataFrame(rows)
+    df.to_csv(IDS, index=False)
+    return df
+
+
+def fetch_items(ids: pd.DataFrame) -> pd.DataFrame:
+    """The story's Wikidata item: by AniList ID, else MyAnimeList ID, else exact title (comics only)."""
+    if ITEMS.exists():
+        return pd.read_csv(ITEMS)
+    found: dict[int, tuple[str, str]] = {}
+    mal_to_id = {int(m): int(i) for m, i in zip(ids["mal"], ids["id"]) if pd.notna(m)}
+    for how, prop, keys in (("anilist", "P8731", ids["id"].astype(int).tolist()),
+                            ("myanimelist", "P4087", list(mal_to_id))):
+        for k in range(0, len(keys), 150):
+            values = " ".join(f'"{v}"' for v in keys[k:k + 150])
+            for b in sparql(f"SELECT ?v ?item WHERE {{ VALUES ?v {{ {values} }} ?item wdt:{prop} ?v . }}"):
+                v = int(b["v"]["value"])
+                found.setdefault(v if how == "anilist" else mal_to_id[v], (entity(b, "item"), how))
+    print(f"   wikidata items by id: {len(found)}/{len(ids)}", flush=True)
+    candidates: dict[int, set[str]] = {}
+    todo = ids[~ids["id"].isin(found)]
+    for k, r in enumerate(todo.itertuples()):
+        wanted = {norm(r.native), norm(r.english), norm(r.romaji)} - {""}
+        for text, lang in ((r.native, SEARCH_LANG.get(r.country, "en")), (r.english, "en"), (r.romaji, "en")):
+            if not isinstance(text, str) or not text.strip():
+                continue
+            hits = wikidata_api({"action": "wbsearchentities", "search": text, "language": lang,
+                                 "uselang": lang, "type": "item", "limit": 10}).get("search", [])
+            for h in hits:
+                if {norm(h.get("label")), norm(h.get("match", {}).get("text"))} & wanted:
+                    candidates.setdefault(r.id, set()).add(h["id"])
+        if k % 40 == 39:
+            print(f"   title search: {k + 1}/{len(todo)}", flush=True)
+    every = sorted({q for qs in candidates.values() for q in qs})
+    comics: set[str] = set()
+    types = " ".join(f"wd:{t}" for t in sorted(COMICS))
+    for k in range(0, len(every), 150):
+        values = " ".join(f"wd:{q}" for q in every[k:k + 150])
+        comics |= {entity(b, "item") for b in sparql(
+            f"SELECT DISTINCT ?item WHERE {{ VALUES ?item {{ {values} }} VALUES ?t {{ {types} }} ?item wdt:P31 ?t . }}")}
+    for story, qs in candidates.items():
+        match = sorted(qs & comics)
+        if len(match) == 1:                     # several comics with that title: left unmatched
+            found[story] = (match[0], "title")
+    df = pd.DataFrame([{"id": i, "item": q, "how": h} for i, (q, h) in found.items()])
+    df.to_csv(ITEMS, index=False)
+    print(f"   wikidata items: {len(df)}/{len(ids)} ({df['how'].value_counts().to_dict()})", flush=True)
+    return df
+
+
+def fetch_screen_works(items: pd.DataFrame) -> pd.DataFrame:
+    """Every work based on the story (P144) or listed as its derivative work (P4969), with its
+    types, genres and first release; live_action: a film or series that is not an animation."""
+    if LIVE.exists():
+        df = pd.read_csv(LIVE)
+    else:
+        rows, qs = [], items["item"].dropna().unique().tolist()
+        for k in range(0, len(qs), 80):
+            values = " ".join(f"wd:{q}" for q in qs[k:k + 80])
+            for b in sparql(f"""SELECT ?item ?work
+              (GROUP_CONCAT(DISTINCT STRAFTER(STR(?t), "entity/"); separator=" ") AS ?types)
+              (GROUP_CONCAT(DISTINCT STRAFTER(STR(?g), "entity/"); separator=" ") AS ?genres)
+              (MIN(?d) AS ?release) (SAMPLE(?label) AS ?name) WHERE {{
+              VALUES ?item {{ {values} }}
+              {{ ?work wdt:P144 ?item }} UNION {{ ?item wdt:P4969 ?work }}
+              OPTIONAL {{ ?work wdt:P31 ?t }}
+              OPTIONAL {{ ?work wdt:P136 ?g }}
+              OPTIONAL {{ {{ ?work wdt:P577 ?d }} UNION {{ ?work wdt:P580 ?d }} }}
+              OPTIONAL {{ ?work rdfs:label ?label FILTER(LANG(?label) = "en") }}
+            }} GROUP BY ?item ?work"""):
+                rows.append({"item": entity(b, "item"), "work": entity(b, "work"),
+                             "name": b.get("name", {}).get("value"),
+                             "types": b.get("types", {}).get("value", ""),
+                             "genres": b.get("genres", {}).get("value", ""),
+                             "release": (b.get("release", {}).get("value") or "")[:10] or None})
+        df = pd.DataFrame(rows, columns=["item", "work", "name", "types", "genres", "release"])
+        df.to_csv(LIVE, index=False)
+    t = df["types"].fillna("").str.split().map(set)
+    g = df["genres"].fillna("").str.split().map(set)
+    df["live_action"] = [bool(a & LIVE_TYPES) and not (a | b) & ANIMATED for a, b in zip(t, g)]
+    df["animated"] = [bool((a | b) & ANIMATED) for a, b in zip(t, g)]
+    return df
+
+
+def fetch_created(works: list[str]) -> pd.DataFrame:
+    """The day each work's Wikidata item was created (its first revision)."""
+    have = pd.read_csv(CREATED) if CREATED.exists() else pd.DataFrame(columns=["work", "created"])
+    todo = [w for w in dict.fromkeys(works) if w not in set(have["work"])]
+    for k, w in enumerate(todo):
+        pages = wikidata_api({"action": "query", "prop": "revisions", "titles": w, "rvlimit": 1,
+                              "rvdir": "newer", "rvprop": "timestamp"}).get("query", {}).get("pages", {})
+        ts = next(iter(pages.values()), {}).get("revisions", [{}])[0].get("timestamp")
+        have = pd.concat([have, pd.DataFrame([{"work": w, "created": ts[:10] if ts else None}])])
+        if k % 20 == 19 or k == len(todo) - 1:
+            have.to_csv(CREATED, index=False)
+    return have
+
+
+def live_action_deals(titles: pd.DataFrame, anime: pd.DataFrame, items: pd.DataFrame,
+                      works: pd.DataFrame, created: pd.DataFrame) -> tuple[pd.Series, dict[int, str]]:
+    """The complement's date of the deal (earliest of the anime's and the live-action works'), and
+    the stories left out, with the reason."""
+    first_anime = pd.to_datetime(anime.set_index("anime_id")["first_trend"]).to_dict()
+    item_of = items.set_index("id")["item"].to_dict()
+    made = pd.to_datetime(created.set_index("work")["created"]).to_dict()
+    live = works[works["live_action"]].copy()
+    release = pd.to_datetime(live["release"], errors="coerce")
+    live["public"] = [min([d for d in (made.get(w), r - pd.DateOffset(months=RELEASE_LEAD_MONTHS)
+                                       if pd.notna(r) else pd.NaT) if pd.notna(d)], default=pd.NaT)
+                      for w, r in zip(live["work"], release)]
+    live_dates = live.groupby("item")["public"].agg(list).to_dict()
+    animated = set(works.loc[works["animated"], "item"])
+    deal, out = {}, {}
+    for t in titles.itertuples():
+        a = [first_anime.get(i, pd.NaT) for i in json.loads(t.anime_ids)]
+        item = item_of.get(t.id)
+        la = live_dates.get(item, [])
+        if any(pd.isna(d) for d in a + la):
+            out[t.id] = "adapted_date_unknown"
+        elif a or la:
+            deal[t.id] = min(a + la)
+        elif item in animated:
+            out[t.id] = "animation_not_on_anilist"
+        else:
+            deal[t.id] = pd.NaT
+        deal.setdefault(t.id, pd.NaT)
+    return pd.Series(deal, dtype=object), out
+
+
 # ---- signals and rules --------------------------------------------------------------------------
 def monthly(titles: pd.DataFrame, win: dict) -> pd.DataFrame:
     tr = pd.read_csv(TRENDS)
@@ -380,18 +562,28 @@ def apply_rules(df: pd.DataFrame) -> pd.DataFrame:
 
 
 # ---- evaluation ---------------------------------------------------------------------------------
-def evaluate(titles: pd.DataFrame, deal: pd.Series, wd: pd.DataFrame, win: dict) -> tuple[pd.DataFrame, dict]:
+def evaluate(titles: pd.DataFrame, deal: pd.Series, wd: pd.DataFrame, win: dict,
+             left_out: dict[int, str] | None = None) -> tuple[pd.DataFrame, dict]:
+    """left_out: stories to leave out, with the reason (default: the reference's rule, a film or
+    series on Wikidata but no anime on AniList)."""
     df = monthly(titles, win)
     rules = apply_rules(df)
-    screens = wd.set_index("id")["screens"].to_dict()
-    rows, excluded = [], {"live_action_only": 0, "announced_before_watch": 0, "too_little_data": 0}
+    if left_out is None:
+        screens = wd.set_index("id")["screens"].to_dict()
+        left_out = {i: "live_action_only" for i in titles["id"]
+                    if not is_date(deal.get(i)) and screens.get(i, 0) > 0}
+        excluded = {"live_action_only": 0}
+    else:
+        excluded = {reason: 0 for reason in sorted(set(left_out.values()))}
+    excluded |= {"announced_before_watch": 0, "too_little_data": 0}
+    rows = []
     for t in titles.itertuples():
         if t.id not in win:
             continue
         d = deal.get(t.id)
         adapted = is_date(d)
-        if not adapted and screens.get(t.id, 0) > 0:
-            excluded["live_action_only"] += 1
+        if t.id in left_out:
+            excluded[left_out[t.id]] += 1
             continue
         m = df["id"] == t.id
         if m.sum() == 0 or df.loc[m, "fans"].notna().sum() < 6:
@@ -521,10 +713,53 @@ def summarise(res: pd.DataFrame, excluded: dict, n_boot: int = 2000) -> dict:
     return out
 
 
+def report(summary: dict) -> None:
+    print(json.dumps({k: summary[k] for k in ("by_format", "excluded")}, indent=1))
+    for rule, s in summary["by_rule"].items():
+        a = s["all"]
+        print(f"{rule:18} alerts {a['alerts']:4}  adapted seen {a['seen']:3}/{a['adapted']:<3}  false alarms "
+              f"{a['false_alarms']:3}/{a['controls']:<3}  precision {a['precision']} {a['precision_ci']}  "
+              f"vs live {a.get('gain_vs_live_ci', '')}  lead {a['median_lead_months']}  "
+              f"monthly lift {a['monthly_lift']} {a['monthly_lift_ci']}")
+        print(f"{'':18} within formats: vs chance {a['vs_chance_within_formats']} "
+              f"{a['vs_chance_within_formats_ci']}  gain vs live {a.get('within_formats_gain_vs_live_ci', '')}  "
+              f"monthly lift {a['monthly_lift_within_formats']} {a['monthly_lift_within_formats_ci']}  | "
+              + "  ".join(f"{f}: {s[f]['seen']}/{s[f]['adapted']} seen, {s[f]['false_alarms']} false"
+                          for f in FORMAT.values() if f in s))
+
+
+def live_action_complement(titles: pd.DataFrame, wd: pd.DataFrame, online: bool) -> None:
+    ids = fetch_ids(titles)
+    items = fetch_items(ids)
+    works = fetch_screen_works(items)
+    created = fetch_created(works.loc[works["live_action"], "work"].tolist()) if online else pd.read_csv(CREATED)
+    deal, left_out = live_action_deals(titles, pd.read_csv(ANIME), items, works, created)
+    win = windows(titles, deal)
+    if online:
+        fetch_trends(win)                  # adapted stories are watched until their deal
+    res, summary = evaluate(titles, deal, wd, win, left_out)
+    with_anime = {int(i): bool(json.loads(a)) for i, a in zip(titles["id"], titles["anime_ids"])}
+    in_live_action = set(works[works["live_action"]].merge(items, on="item")["id"].astype(int))
+    summary["live_action"] = {
+        "stories_with_items": int(items["id"].nunique()),
+        "items_found_by": {k: int(v) for k, v in items["how"].value_counts().items()},
+        "stories_adapted_in_live_action": len(in_live_action),
+        "of_which_without_anime": sum(1 for i in in_live_action if not with_anime.get(i, False)),
+        "release_lead_months": RELEASE_LEAD_MONTHS}
+    res.to_csv(PROCESSED / "bench_large_live_action_results.csv", index=False)
+    (PROCESSED / "bench_large_live_action_summary.json").write_text(json.dumps(summary, indent=1),
+                                                                     encoding="utf-8")
+    print(json.dumps(summary["live_action"], indent=1))
+    report(summary)
+
+
 if __name__ == "__main__":
     titles = select_titles()
     wd = fetch_wikidata(titles)
     online = "--offline" not in sys.argv
+    if "--live-action" in sys.argv:
+        live_action_complement(titles, wd, online)
+        sys.exit()
     if online and "--wikipedia-only" in sys.argv:      # Wikipedia alone (it throttles bursts)
         fetch_wikipedia(wd)
         sys.exit()
@@ -544,15 +779,4 @@ if __name__ == "__main__":
     res, summary = evaluate(titles, deal, wd, win)
     res.to_csv(PROCESSED / "bench_large_results.csv", index=False)
     (PROCESSED / "bench_large_summary.json").write_text(json.dumps(summary, indent=1), encoding="utf-8")
-    print(json.dumps({k: summary[k] for k in ("by_format", "excluded")}, indent=1))
-    for rule, s in summary["by_rule"].items():
-        a = s["all"]
-        print(f"{rule:18} alerts {a['alerts']:4}  adapted seen {a['seen']:3}/{a['adapted']:<3}  false alarms "
-              f"{a['false_alarms']:3}/{a['controls']:<3}  precision {a['precision']} {a['precision_ci']}  "
-              f"vs live {a.get('gain_vs_live_ci', '')}  lead {a['median_lead_months']}  "
-              f"monthly lift {a['monthly_lift']} {a['monthly_lift_ci']}")
-        print(f"{'':18} within formats: vs chance {a['vs_chance_within_formats']} "
-              f"{a['vs_chance_within_formats_ci']}  gain vs live {a.get('within_formats_gain_vs_live_ci', '')}  "
-              f"monthly lift {a['monthly_lift_within_formats']} {a['monthly_lift_within_formats_ci']}  | "
-              + "  ".join(f"{f}: {s[f]['seen']}/{s[f]['adapted']} seen, {s[f]['false_alarms']} false"
-                          for f in FORMAT.values() if f in s))
+    report(summary)

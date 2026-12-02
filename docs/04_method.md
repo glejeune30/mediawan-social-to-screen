@@ -333,7 +333,9 @@ counts them and leaves the reference result above untouched:
   film that is not an animation (no anime or animation type or genre). The exact lists are
   `LIVE_TYPES`, `ANIMATED` and `COMICS` in `scripts/run_bench_large.py`.
 - The story's Wikidata item is found by its AniList ID (P8731), else its MyAnimeList ID (P4087),
-  else its exact English or romaji title among comics items.
+  else its exact title (original, English or romaji) among comics items; a title that matches
+  several comics items stays unmatched. The signals (fans, Wikipedia views) are the reference's:
+  only who counts as adapted, and when, changes.
 - *Date of the deal* for a live-action adaptation: the day its Wikidata item was created, or 6
   months before its first release if that is earlier (items are often created at the announcement,
   sometimes later). With an anime too, the earliest date counts; the same 3-month margin applies.
