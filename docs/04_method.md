@@ -323,6 +323,22 @@ entry can start after the announcement (hence the 3-month margin); controls may 
 later; the mainstream filter is weaker than in the live radar (Wikipedia found through Wikidata only).
 Books are not in it: Open Library keeps no history, so they stay on the first bench.
 
+**Complement: films and series in live action (fixed on 2 Dec, before fetching their data).** The
+limit above matters most for webtoons, which are mostly adapted as Korean dramas. The complement
+counts them and leaves the reference result above untouched:
+
+- *Adapted* also counts a film or a series in live action "based on" the story on Wikidata (P144,
+  or listed as the story's derivative work, P4969): a film, television series, web series,
+  television programme, television film, miniseries, film project, film series, season or short
+  film that is not an animation (no anime or animation type or genre). The exact lists are
+  `LIVE_TYPES`, `ANIMATED` and `COMICS` in `scripts/run_bench_large.py`.
+- The story's Wikidata item is found by its AniList ID (P8731), else its MyAnimeList ID (P4087),
+  else its exact English or romaji title among comics items.
+- *Date of the deal* for a live-action adaptation: the day its Wikidata item was created, or 6
+  months before its first release if that is earlier (items are often created at the announcement,
+  sometimes later). With an anime too, the earliest date counts; the same 3-month margin applies.
+- Same stories, same months, same rules and measures. A story adapted with no usable date stays out.
+
 ## Known limits
 
 - **Survivorship bias**: we start from known successes. The control set is there to correct it.

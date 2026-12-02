@@ -40,12 +40,29 @@ The rules (parameters below, fixed before fetching):
 A story counts once: its first alert. Precision = share of the stories alerted that were adapted;
 the bar to beat is the share of adapted stories in the bench (a rule alerting on everything).
 
+Complement: films and series in live action (fixed on 2 Dec 2026, before fetching their data; the
+anime-only result above stays the reference). Webtoons are mostly adapted as Korean dramas, which
+AniList does not list, so the reference undercounts their adaptations.
+  - Adapted also counts a film or a series in live action "based on" the story on Wikidata (P144,
+    or listed as the story's derivative work, P4969): one of LIVE_TYPES below and not an animation
+    (no type or genre in ANIMATED).
+  - The story's Wikidata item is found by its AniList ID (P8731), else its MyAnimeList ID (P4087),
+    else its exact English or romaji title among comics items (COMICS).
+  - Date of the deal for a live-action adaptation: the day its Wikidata item was created, or 6
+    months before its first release if that is earlier (items are often created at the
+    announcement, sometimes later). With an anime too, the earliest date counts. The same 3-month
+    margin applies.
+  - Same stories, same months, same rules and measures. A story adapted with no usable date stays
+    out.
+
 Run:  python scripts/run_bench_large.py            fetch what is missing (about 45 minutes the first time)
       python scripts/run_bench_large.py --offline  compute from the saved data only
       --skip-wikipedia / --wikipedia-only          fetch AniList and Wikipedia separately (Wikipedia
                                                    slows down whoever calls it too often)
+      --live-action                                the complement (fetches its Wikidata data first)
 Outputs: data/raw/bench_large_*.csv, data/processed/bench_large_results.csv,
-         data/processed/bench_large_summary.json
+         data/processed/bench_large_summary.json, and for the complement
+         data/processed/bench_large_live_action_*.csv / .json
 """
 from __future__ import annotations
 
@@ -94,6 +111,20 @@ RULES = {
     "quality_sustained": "sustained + average score of at least 75/100",
     "no_filter": "top 10 % fan growth alone, without the mainstream filter",
 }
+
+# ---- the complement's definitions, fixed on 2 Dec 2026 before fetching the live-action data -----
+LIVE_TYPES = {                   # Wikidata types of a film or series in live action
+    "Q11424", "Q5398426", "Q526877", "Q15416", "Q506240", "Q1259759",   # film, TV series, web series,
+    "Q18011172", "Q24856", "Q3464665", "Q24862"}    # TV programme, TV film, miniseries, film project,
+                                                    # film series, TV series season, short film
+ANIMATED = {                     # types and genres that make it an animation
+    "Q63952888", "Q20650540", "Q113687694", "Q220898", "Q113671041", "Q117467240", "Q117467246",
+    "Q104775758", "Q100269041", "Q1047299", "Q202866", "Q102364578", "Q122795007", "Q29982285",
+    "Q581714", "Q1107", "Q11425"}
+COMICS = {                       # types of a comics item (manga, manhwa, webtoon, manhua...)
+    "Q21198342", "Q7978994", "Q74262765", "Q865484", "Q213369", "Q8274", "Q137637896", "Q21202185",
+    "Q1004", "Q133863495", "Q137644978", "Q14406742", "Q754669", "Q562214"}
+RELEASE_LEAD_MONTHS = 6          # a live-action adaptation is public at least 6 months before release
 
 TITLES = RAW / "bench_large_titles.csv"
 ANIME = RAW / "bench_large_anime.csv"
