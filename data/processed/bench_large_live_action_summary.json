@@ -1,0 +1,593 @@
+{
+ "rules": {
+  "live": "Live radar's 'Act now': top 10 % fan growth (3 months) in its format, mainstream unaware",
+  "bench": "First bench's rule: +30 % fans in 3 months, two months in a row, mainstream unaware",
+  "quality": "live + average score of at least 75/100",
+  "engaged": "live + share of fans reading it now above the format's median",
+  "sustained": "top 10 % in at least 3 of the last 4 months, mainstream unaware",
+  "big": "live + more fans than the format's median",
+  "quality_sustained": "sustained + average score of at least 75/100",
+  "no_filter": "top 10 % fan growth alone, without the mainstream filter"
+ },
+ "parameters": {
+  "unaware_views": 6000,
+  "fan_floor": 1000,
+  "top_share": 0.1,
+  "good_score": 75,
+  "sustain": [
+   3,
+   4
+  ],
+  "horizon_months": 46,
+  "margin_months": 3
+ },
+ "universe": {
+  "JP": 200,
+  "KR": 200,
+  "CN": 80
+ },
+ "excluded": {
+  "animation_not_on_anilist": 2,
+  "announced_before_watch": 0,
+  "too_little_data": 2
+ },
+ "by_format": {
+  "all": {
+   "stories": 476,
+   "adapted": 124,
+   "base_rate": 0.261
+  },
+  "Manga": {
+   "stories": 198,
+   "adapted": 104,
+   "base_rate": 0.525
+  },
+  "Webtoon": {
+   "stories": 199,
+   "adapted": 18,
+   "base_rate": 0.09
+  },
+  "Manhua": {
+   "stories": 79,
+   "adapted": 2,
+   "base_rate": 0.025
+  }
+ },
+ "by_rule": {
+  "live": {
+   "all": {
+    "alerts": 311,
+    "seen": 82,
+    "adapted": 124,
+    "false_alarms": 229,
+    "controls": 352,
+    "precision": 0.264,
+    "recall": 0.661,
+    "precision_ci": [
+     0.213,
+     0.314
+    ],
+    "median_lead_months": 28.5,
+    "monthly_lift": 1.09,
+    "monthly_lift_ci": [
+     0.8,
+     1.48
+    ],
+    "vs_chance_within_formats": 1.08,
+    "vs_chance_within_formats_ci": [
+     0.97,
+     1.18
+    ],
+    "monthly_lift_within_formats": 1.23,
+    "monthly_lift_within_formats_ci": [
+     0.88,
+     1.75
+    ]
+   },
+   "Manga": {
+    "alerts": 117,
+    "seen": 69,
+    "adapted": 104,
+    "false_alarms": 48,
+    "controls": 94,
+    "precision": 0.59,
+    "recall": 0.663
+   },
+   "Webtoon": {
+    "alerts": 149,
+    "seen": 12,
+    "adapted": 18,
+    "false_alarms": 137,
+    "controls": 181,
+    "precision": 0.081,
+    "recall": 0.667
+   },
+   "Manhua": {
+    "alerts": 45,
+    "seen": 1,
+    "adapted": 2,
+    "false_alarms": 44,
+    "controls": 77,
+    "precision": 0.022,
+    "recall": 0.5
+   }
+  },
+  "bench": {
+   "all": {
+    "alerts": 433,
+    "seen": 110,
+    "adapted": 124,
+    "false_alarms": 323,
+    "controls": 352,
+    "precision": 0.254,
+    "recall": 0.887,
+    "precision_ci": [
+     0.211,
+     0.296
+    ],
+    "gain_vs_live_ci": [
+     -0.037,
+     0.018
+    ],
+    "median_lead_months": 26.8,
+    "monthly_lift": 1.45,
+    "monthly_lift_ci": [
+     1.25,
+     1.69
+    ],
+    "vs_chance_within_formats": 0.98,
+    "vs_chance_within_formats_ci": [
+     0.93,
+     1.02
+    ],
+    "monthly_lift_within_formats": 1.34,
+    "monthly_lift_within_formats_ci": [
+     1.13,
+     1.59
+    ],
+    "within_formats_gain_vs_live_ci": [
+     -0.2,
+     0.0
+    ]
+   },
+   "Manga": {
+    "alerts": 178,
+    "seen": 91,
+    "adapted": 104,
+    "false_alarms": 87,
+    "controls": 94,
+    "precision": 0.511,
+    "recall": 0.875
+   },
+   "Webtoon": {
+    "alerts": 197,
+    "seen": 17,
+    "adapted": 18,
+    "false_alarms": 180,
+    "controls": 181,
+    "precision": 0.086,
+    "recall": 0.944
+   },
+   "Manhua": {
+    "alerts": 58,
+    "seen": 2,
+    "adapted": 2,
+    "false_alarms": 56,
+    "controls": 77,
+    "precision": 0.034,
+    "recall": 1.0
+   }
+  },
+  "quality": {
+   "all": {
+    "alerts": 143,
+    "seen": 37,
+    "adapted": 124,
+    "false_alarms": 106,
+    "controls": 352,
+    "precision": 0.259,
+    "recall": 0.298,
+    "precision_ci": [
+     0.186,
+     0.329
+    ],
+    "gain_vs_live_ci": [
+     -0.058,
+     0.05
+    ],
+    "median_lead_months": 27.9,
+    "monthly_lift": 0.94,
+    "monthly_lift_ci": [
+     0.54,
+     1.53
+    ],
+    "vs_chance_within_formats": 1.14,
+    "vs_chance_within_formats_ci": [
+     0.93,
+     1.38
+    ],
+    "monthly_lift_within_formats": 1.23,
+    "monthly_lift_within_formats_ci": [
+     0.71,
+     2.15
+    ],
+    "within_formats_gain_vs_live_ci": [
+     -0.13,
+     0.27
+    ]
+   },
+   "Manga": {
+    "alerts": 47,
+    "seen": 28,
+    "adapted": 104,
+    "false_alarms": 19,
+    "controls": 94,
+    "precision": 0.596,
+    "recall": 0.269
+   },
+   "Webtoon": {
+    "alerts": 80,
+    "seen": 9,
+    "adapted": 18,
+    "false_alarms": 71,
+    "controls": 181,
+    "precision": 0.113,
+    "recall": 0.5
+   },
+   "Manhua": {
+    "alerts": 16,
+    "seen": 0,
+    "adapted": 2,
+    "false_alarms": 16,
+    "controls": 77,
+    "precision": 0.0,
+    "recall": 0.0
+   }
+  },
+  "engaged": {
+   "all": {
+    "alerts": 232,
+    "seen": 50,
+    "adapted": 124,
+    "false_alarms": 182,
+    "controls": 352,
+    "precision": 0.216,
+    "recall": 0.403,
+    "precision_ci": [
+     0.162,
+     0.268
+    ],
+    "gain_vs_live_ci": [
+     -0.079,
+     -0.017
+    ],
+    "median_lead_months": 27.9,
+    "monthly_lift": 0.82,
+    "monthly_lift_ci": [
+     0.53,
+     1.24
+    ],
+    "vs_chance_within_formats": 0.99,
+    "vs_chance_within_formats_ci": [
+     0.83,
+     1.15
+    ],
+    "monthly_lift_within_formats": 1.05,
+    "monthly_lift_within_formats_ci": [
+     0.66,
+     1.72
+    ],
+    "within_formats_gain_vs_live_ci": [
+     -0.22,
+     0.03
+    ]
+   },
+   "Manga": {
+    "alerts": 73,
+    "seen": 42,
+    "adapted": 104,
+    "false_alarms": 31,
+    "controls": 94,
+    "precision": 0.575,
+    "recall": 0.404
+   },
+   "Webtoon": {
+    "alerts": 126,
+    "seen": 7,
+    "adapted": 18,
+    "false_alarms": 119,
+    "controls": 181,
+    "precision": 0.056,
+    "recall": 0.389
+   },
+   "Manhua": {
+    "alerts": 33,
+    "seen": 1,
+    "adapted": 2,
+    "false_alarms": 32,
+    "controls": 77,
+    "precision": 0.03,
+    "recall": 0.5
+   }
+  },
+  "sustained": {
+   "all": {
+    "alerts": 185,
+    "seen": 56,
+    "adapted": 124,
+    "false_alarms": 129,
+    "controls": 352,
+    "precision": 0.303,
+    "recall": 0.452,
+    "precision_ci": [
+     0.233,
+     0.37
+    ],
+    "gain_vs_live_ci": [
+     0.001,
+     0.077
+    ],
+    "median_lead_months": 26.5,
+    "monthly_lift": 1.11,
+    "monthly_lift_ci": [
+     0.73,
+     1.66
+    ],
+    "vs_chance_within_formats": 1.13,
+    "vs_chance_within_formats_ci": [
+     0.97,
+     1.29
+    ],
+    "monthly_lift_within_formats": 1.28,
+    "monthly_lift_within_formats_ci": [
+     0.81,
+     2.01
+    ],
+    "within_formats_gain_vs_live_ci": [
+     -0.07,
+     0.18
+    ]
+   },
+   "Manga": {
+    "alerts": 80,
+    "seen": 52,
+    "adapted": 104,
+    "false_alarms": 28,
+    "controls": 94,
+    "precision": 0.65,
+    "recall": 0.5
+   },
+   "Webtoon": {
+    "alerts": 75,
+    "seen": 4,
+    "adapted": 18,
+    "false_alarms": 71,
+    "controls": 181,
+    "precision": 0.053,
+    "recall": 0.222
+   },
+   "Manhua": {
+    "alerts": 30,
+    "seen": 0,
+    "adapted": 2,
+    "false_alarms": 30,
+    "controls": 77,
+    "precision": 0.0,
+    "recall": 0.0
+   }
+  },
+  "big": {
+   "all": {
+    "alerts": 79,
+    "seen": 27,
+    "adapted": 124,
+    "false_alarms": 52,
+    "controls": 352,
+    "precision": 0.342,
+    "recall": 0.218,
+    "precision_ci": [
+     0.239,
+     0.446
+    ],
+    "gain_vs_live_ci": [
+     -0.007,
+     0.167
+    ],
+    "median_lead_months": 24.6,
+    "monthly_lift": 1.37,
+    "monthly_lift_ci": [
+     0.7,
+     2.68
+    ],
+    "vs_chance_within_formats": 1.35,
+    "vs_chance_within_formats_ci": [
+     1.05,
+     1.65
+    ],
+    "monthly_lift_within_formats": 2.35,
+    "monthly_lift_within_formats_ci": [
+     1.15,
+     4.98
+    ],
+    "within_formats_gain_vs_live_ci": [
+     -0.0,
+     0.56
+    ]
+   },
+   "Manga": {
+    "alerts": 32,
+    "seen": 23,
+    "adapted": 104,
+    "false_alarms": 9,
+    "controls": 94,
+    "precision": 0.719,
+    "recall": 0.221
+   },
+   "Webtoon": {
+    "alerts": 31,
+    "seen": 4,
+    "adapted": 18,
+    "false_alarms": 27,
+    "controls": 181,
+    "precision": 0.129,
+    "recall": 0.222
+   },
+   "Manhua": {
+    "alerts": 16,
+    "seen": 0,
+    "adapted": 2,
+    "false_alarms": 16,
+    "controls": 77,
+    "precision": 0.0,
+    "recall": 0.0
+   }
+  },
+  "quality_sustained": {
+   "all": {
+    "alerts": 99,
+    "seen": 28,
+    "adapted": 124,
+    "false_alarms": 71,
+    "controls": 352,
+    "precision": 0.283,
+    "recall": 0.226,
+    "precision_ci": [
+     0.193,
+     0.37
+    ],
+    "gain_vs_live_ci": [
+     -0.052,
+     0.092
+    ],
+    "median_lead_months": 25.3,
+    "monthly_lift": 1.04,
+    "monthly_lift_ci": [
+     0.55,
+     1.86
+    ],
+    "vs_chance_within_formats": 1.15,
+    "vs_chance_within_formats_ci": [
+     0.89,
+     1.42
+    ],
+    "monthly_lift_within_formats": 1.32,
+    "monthly_lift_within_formats_ci": [
+     0.68,
+     2.53
+    ],
+    "within_formats_gain_vs_live_ci": [
+     -0.16,
+     0.32
+    ]
+   },
+   "Manga": {
+    "alerts": 37,
+    "seen": 24,
+    "adapted": 104,
+    "false_alarms": 13,
+    "controls": 94,
+    "precision": 0.649,
+    "recall": 0.231
+   },
+   "Webtoon": {
+    "alerts": 50,
+    "seen": 4,
+    "adapted": 18,
+    "false_alarms": 46,
+    "controls": 181,
+    "precision": 0.08,
+    "recall": 0.222
+   },
+   "Manhua": {
+    "alerts": 12,
+    "seen": 0,
+    "adapted": 2,
+    "false_alarms": 12,
+    "controls": 77,
+    "precision": 0.0,
+    "recall": 0.0
+   }
+  },
+  "no_filter": {
+   "all": {
+    "alerts": 315,
+    "seen": 83,
+    "adapted": 124,
+    "false_alarms": 232,
+    "controls": 352,
+    "precision": 0.263,
+    "recall": 0.669,
+    "precision_ci": [
+     0.213,
+     0.313
+    ],
+    "gain_vs_live_ci": [
+     -0.005,
+     0.006
+    ],
+    "median_lead_months": 28.0,
+    "monthly_lift": 1.16,
+    "monthly_lift_ci": [
+     0.86,
+     1.57
+    ],
+    "vs_chance_within_formats": 1.06,
+    "vs_chance_within_formats_ci": [
+     0.96,
+     1.16
+    ],
+    "monthly_lift_within_formats": 1.29,
+    "monthly_lift_within_formats_ci": [
+     0.92,
+     1.82
+    ],
+    "within_formats_gain_vs_live_ci": [
+     -0.05,
+     0.01
+    ]
+   },
+   "Manga": {
+    "alerts": 121,
+    "seen": 70,
+    "adapted": 104,
+    "false_alarms": 51,
+    "controls": 94,
+    "precision": 0.579,
+    "recall": 0.673
+   },
+   "Webtoon": {
+    "alerts": 149,
+    "seen": 12,
+    "adapted": 18,
+    "false_alarms": 137,
+    "controls": 181,
+    "precision": 0.081,
+    "recall": 0.667
+   },
+   "Manhua": {
+    "alerts": 45,
+    "seen": 1,
+    "adapted": 2,
+    "false_alarms": 44,
+    "controls": 77,
+    "precision": 0.022,
+    "recall": 0.5
+   }
+  }
+ },
+ "big_threshold_last_12_months": {
+  "Manhua": 4300,
+  "Manga": 11800,
+  "Webtoon": 12100
+ },
+ "live_action": {
+  "stories_with_items": 234,
+  "items_found_by": {
+   "anilist": 225,
+   "title": 9
+  },
+  "stories_adapted_in_live_action": 25,
+  "of_which_without_anime": 11,
+  "release_lead_months": 6
+ }
+}

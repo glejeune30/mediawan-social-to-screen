@@ -68,7 +68,6 @@ Outputs: data/raw/bench_large_*.csv, data/processed/bench_large_results.csv,
 from __future__ import annotations
 
 import json
-import re
 import sys
 import threading
 import time
@@ -331,7 +330,9 @@ def fetch_wikipedia(wd: pd.DataFrame) -> None:
 # ---- complement: films and series in live action (Wikidata) ------------------------------------
 IDS_QUERY = """query ($ids: [Int]) { Page(perPage: 50) {
   media(id_in: $ids, type: MANGA) { id idMal countryOfOrigin title { english romaji native } } } }"""
-SEARCH_LANG = {"KR": "ko", "JP": "ja", "CN": "zh", "TW": "zh"}
+# language tags of the original title on Wikidata (Chinese labels can be tagged three ways)
+SEARCH_LANG_TAGS = {"KR": ("ko",), "JP": ("ja",), "CN": ("zh", "zh-hans", "zh-cn"),
+                    "TW": ("zh", "zh-hant", "zh-tw")}
 
 
 def sparql(query: str) -> list[dict]:
@@ -346,15 +347,19 @@ def sparql(query: str) -> list[dict]:
     return []
 
 
-def wikidata_api(params: dict) -> dict:
-    for wait in (0, 20, 60, 120):
-        time.sleep(wait)
+def wikidata_api(params: dict, tries: int = 20) -> dict:
+    """Wikidata's API, patiently: when it says "too many requests", wait longer and longer (up to
+    10 minutes) rather than give up; a few dozen calls are enough here."""
+    for attempt in range(tries):
         r = requests.get("https://www.wikidata.org/w/api.php", params={**params, "format": "json"},
                          headers={"User-Agent": USER_AGENT}, timeout=60)
         if r.status_code != 429:
             r.raise_for_status()
-            time.sleep(0.4)
+            time.sleep(3)
             return r.json()
+        wait = min(600, max(int(r.headers.get("Retry-After", 0) or 0), 60 * (attempt + 1)))
+        print(f"   (Wikidata busy, waiting {wait} s)", flush=True)
+        time.sleep(wait)
     r.raise_for_status()
     return {}
 
@@ -362,10 +367,6 @@ def wikidata_api(params: dict) -> dict:
 def entity(binding: dict, key: str) -> str | None:
     v = binding.get(key, {}).get("value")
     return v.rsplit("/", 1)[-1] if v else None
-
-
-def norm(text) -> str:
-    return re.sub(r"[\W_]+", "", text.casefold()) if isinstance(text, str) else ""
 
 
 def fetch_ids(titles: pd.DataFrame) -> pd.DataFrame:
@@ -394,31 +395,28 @@ def fetch_items(ids: pd.DataFrame) -> pd.DataFrame:
                 v = int(b["v"]["value"])
                 found.setdefault(v if how == "anilist" else mal_to_id[v], (entity(b, "item"), how))
     print(f"   wikidata items by id: {len(found)}/{len(ids)}", flush=True)
-    candidates: dict[int, set[str]] = {}
-    todo = ids[~ids["id"].isin(found)]
-    for k, r in enumerate(todo.itertuples()):
-        wanted = {norm(r.native), norm(r.english), norm(r.romaji)} - {""}
-        for text, lang in ((r.native, SEARCH_LANG.get(r.country, "en")), (r.english, "en"), (r.romaji, "en")):
-            if not isinstance(text, str) or not text.strip():
-                continue
-            hits = wikidata_api({"action": "wbsearchentities", "search": text, "language": lang,
-                                 "uselang": lang, "type": "item", "limit": 10}).get("search", [])
-            for h in hits:
-                if {norm(h.get("label")), norm(h.get("match", {}).get("text"))} & wanted:
-                    candidates.setdefault(r.id, set()).add(h["id"])
-        if k % 40 == 39:
-            print(f"   title search: {k + 1}/{len(todo)}", flush=True)
-    every = sorted({q for qs in candidates.values() for q in qs})
-    comics: set[str] = set()
+    # exact title: a comics item whose label or alias is the story's original, English or romaji
+    # title (in a few grouped queries: Wikidata slows down one search per title)
+    stories_of: dict[tuple[str, str], set[int]] = {}
+    for r in ids[~ids["id"].isin(found)].itertuples():
+        for text, langs in ((r.native, SEARCH_LANG_TAGS.get(r.country, ("en",))), (r.english, ("en",)),
+                            (r.romaji, ("en",))):
+            if isinstance(text, str) and text.strip():
+                for lang in langs:
+                    stories_of.setdefault((text.strip(), lang), set()).add(int(r.id))
+    keys = list(stories_of)
     types = " ".join(f"wd:{t}" for t in sorted(COMICS))
-    for k in range(0, len(every), 150):
-        values = " ".join(f"wd:{q}" for q in every[k:k + 150])
-        comics |= {entity(b, "item") for b in sparql(
-            f"SELECT DISTINCT ?item WHERE {{ VALUES ?item {{ {values} }} VALUES ?t {{ {types} }} ?item wdt:P31 ?t . }}")}
+    candidates: dict[int, set[str]] = {}
+    for k in range(0, len(keys), 100):
+        values = " ".join(json.dumps(t, ensure_ascii=False) + f"@{lang}" for t, lang in keys[k:k + 100])
+        for b in sparql(f"""SELECT DISTINCT ?item ?name WHERE {{ VALUES ?name {{ {values} }}
+              VALUES ?t {{ {types} }} ?item rdfs:label|skos:altLabel ?name ; wdt:P31 ?t . }}"""):
+            key = (b["name"]["value"], b["name"].get("xml:lang"))
+            for story in stories_of.get(key, ()):
+                candidates.setdefault(story, set()).add(entity(b, "item"))
     for story, qs in candidates.items():
-        match = sorted(qs & comics)
-        if len(match) == 1:                     # several comics with that title: left unmatched
-            found[story] = (match[0], "title")
+        if len(qs) == 1:                        # several comics with that title: left unmatched
+            found[story] = (next(iter(qs)), "title")
     df = pd.DataFrame([{"id": i, "item": q, "how": h} for i, (q, h) in found.items()])
     df.to_csv(ITEMS, index=False)
     print(f"   wikidata items: {len(df)}/{len(ids)} ({df['how'].value_counts().to_dict()})", flush=True)
@@ -468,8 +466,8 @@ def fetch_created(works: list[str]) -> pd.DataFrame:
                               "rvdir": "newer", "rvprop": "timestamp"}).get("query", {}).get("pages", {})
         ts = next(iter(pages.values()), {}).get("revisions", [{}])[0].get("timestamp")
         have = pd.concat([have, pd.DataFrame([{"work": w, "created": ts[:10] if ts else None}])])
-        if k % 20 == 19 or k == len(todo) - 1:
-            have.to_csv(CREATED, index=False)
+        have.to_csv(CREATED, index=False)
+        print(f"   created: {k + 1}/{len(todo)}", flush=True)
     return have
 
 
