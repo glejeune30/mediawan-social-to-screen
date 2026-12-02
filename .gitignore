@@ -41,6 +41,8 @@ exports/recap/
 
 # copy of exports/story_radar.html at the root of the folder, for convenience
 /story_radar.html
+# copy of the one-file interface at the root of the folder (logo and synopses: not published)
+/story_radar_interface.html
 # convenience copies of the French documents at the root of the folder
 /OTG1_deck_FR.pptx
 /OTG1_deck_FR.pdf

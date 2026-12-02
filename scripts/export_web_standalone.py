@@ -12,6 +12,10 @@ team's follow-up board is kept in each person's browser.
 
 How: every ES module of web/js becomes a function in one script, its imports become calls to a
 small loader (the modules have no import cycles), and fetch() answers the data files from the page.
+
+The file is pure ASCII: every accent is written as an escape (&#xE9; in the page, \\u00e9 in the
+code and data, \\0000e9 in the styles). A mail client or viewer that ignores <meta charset> and
+reads the file in another encoding would otherwise show "�" in place of every accent.
 """
 from __future__ import annotations
 
@@ -28,6 +32,33 @@ OUT = ROOT / "exports" / "story_radar_interface.html"
 IMPORT = re.compile(r'^import\s+(.+?)\s+from\s+"([^"]+)";?[ \t]*$', re.M)
 EXPORT_DECL = re.compile(r"^export\s+(async\s+function|function|const|let|class)\s+([A-Za-z_$][\w$]*)", re.M)
 EXPORT_DEFAULT = re.compile(r"^export\s+default\s+", re.M)
+NON_ASCII = re.compile(r"[^\x00-\x7f]")
+RAW_TEXT = re.compile(r"<(script|style)\b.*?</\1>", re.S | re.I)
+
+
+def js_ascii(code: str) -> str:
+    """Accents of the code as \\u escapes: the strings are the same at run time."""
+    if re.search(r"\\[^\x00-\x7f]", code):                     # "\é" would become "\\u00e9"
+        raise ValueError("a backslash before an accent: write it differently in web/js")
+
+    def escape(m: re.Match) -> str:
+        units = m.group(0).encode("utf-16-be")                  # 2 units for emoji
+        return "".join(f"\\u{units[i]:02x}{units[i + 1]:02x}" for i in range(0, len(units), 2))
+    return NON_ASCII.sub(escape, code)
+
+
+def css_ascii(css: str) -> str:
+    """Accents of the styles as CSS escapes (6 hex digits: no space needed after them)."""
+    return NON_ASCII.sub(lambda m: f"\\{ord(m.group(0)):06x}", css)
+
+
+def html_ascii(markup: str) -> str:
+    """Accents of the page as character references (not inside <script> or <style>, where they
+    would be read literally)."""
+    for block in RAW_TEXT.finditer(markup):
+        if not block.group(0).isascii():
+            raise ValueError("an accent inside a <script> or <style> of index.html")
+    return NON_ASCII.sub(lambda m: f"&#x{ord(m.group(0)):x};", markup)
 
 
 def resolve(module: str, spec: str) -> str:
@@ -79,9 +110,9 @@ def data_url(path: Path, mime: str) -> str:
 
 
 def json_block(element_id: str, path: Path) -> str:
-    text = path.read_text(encoding="utf-8") if path.exists() else "{}"
-    json.loads(text)                                            # fail early on a broken file
-    safe = text.replace("</", "<\\/")                           # "</script" would end the block
+    data = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    # ensure_ascii: accents as \u escapes; "<" too, so that no "</script" or "<!--" ends the block
+    safe = json.dumps(data, ensure_ascii=True, separators=(",", ":")).replace("<", "\\u003c")
     return f'<script id="{element_id}" type="application/json">{safe}</script>'
 
 
@@ -118,19 +149,23 @@ def main() -> None:
   };
 })();
 </script>"""
-    page = (WEB / "index.html").read_text(encoding="utf-8")
-    css = (WEB / "css" / "app.css").read_text(encoding="utf-8")
+    page = html_ascii((WEB / "index.html").read_text(encoding="utf-8"))
+    css = css_ascii((WEB / "css" / "app.css").read_text(encoding="utf-8"))
     page = page.replace('<link rel="stylesheet" href="css/app.css">', f"<style>\n{css}\n</style>")
     page = page.replace("assets/logo.svg", data_url(logo, "image/svg+xml"))
-    bundle = bundle.replace("</script", "<\\/script")
+    bundle = js_ascii(bundle).replace("</script", "<\\/script")
+    if "<!--" in bundle:
+        raise RuntimeError('"<!--" in web/js would confuse the HTML parser: write it differently')
     blocks = "\n  ".join([json_block("embedded-radar", WEB / "data" / "radar.json"),
-                          json_block("embedded-synopses", WEB / "data" / "synopses.json"), shim,
-                          f"<script>\n{bundle}</script>"])
+                          json_block("embedded-synopses", WEB / "data" / "synopses.json"),
+                          js_ascii(shim), f"<script>\n{bundle}</script>"])
     page = page.replace('<script type="module" src="js/main.js"></script>', blocks)
     if 'src="js/main.js"' in page or "css/app.css" in page:
         raise RuntimeError("index.html changed: update export_web_standalone.py")
+    if not page.isascii():
+        raise RuntimeError("the page still holds a non-ASCII character")
     OUT.parent.mkdir(exist_ok=True)
-    OUT.write_text(page, encoding="utf-8")
+    OUT.write_text(page, encoding="ascii")
     print(f"saved {OUT} ({OUT.stat().st_size / 1e6:.1f} MB, {len(code)} modules, "
           f"logo {'included' if partner else 'missing'})")
 

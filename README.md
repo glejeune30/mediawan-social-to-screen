@@ -96,7 +96,9 @@ The first prototype in Streamlit (`app/streamlit_app.py`) is kept for reference.
 **To send it by email** (no Python needed on the other side):
 - `python scripts/export_web_standalone.py` builds `exports/story_radar_interface.html`: today's
   interface in one file (about 1.3 MB) that opens with a double click, data included. It holds the
-  Mediawan logo and the synopses, so it is for the team and stays off GitHub.
+  Mediawan logo and the synopses, so it is for the team and stays off GitHub. The file is pure
+  ASCII (accents written as escapes): a mail system once re-encoded it in Latin-1 on the way, and
+  every accent showed as "�".
 - `python scripts/build_recap.py` builds the team's recap in French
   (`exports/Story_Radar_recap_equipe.pdf`), with the latest numbers; also off GitHub.
 - First prototype's look, in English: `exports/story_radar.html` (5 MB) and

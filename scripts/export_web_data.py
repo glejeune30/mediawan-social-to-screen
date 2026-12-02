@@ -7,6 +7,7 @@ receives the raw signals of every story, plus the Python result as a reference (
 """
 from __future__ import annotations
 
+import html
 import json
 import math
 import re
@@ -176,7 +177,8 @@ def main() -> None:
     if syn.exists():
         s = pd.read_csv(syn).dropna()
         s = s[s["story_id"].isin(ids)]
-        (OUT.parent / "synopses.json").write_text(json.dumps(dict(zip(s["story_id"], s["synopsis"])),
+        text = s["synopsis"].map(html.unescape)         # older AniList texts kept "&mdash;" or "&lt;"
+        (OUT.parent / "synopses.json").write_text(json.dumps(dict(zip(s["story_id"], text)),
                                                              ensure_ascii=False), encoding="utf-8")
     counts = pd.Series([s["py"]["status"] for s in out_stories]).value_counts().to_dict()
     print(f"saved {OUT} ({OUT.stat().st_size / 1e3:.0f} kB, {len(out_stories)} stories, {counts})")

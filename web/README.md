@@ -20,7 +20,9 @@ sur `index.html`.
 l'interface, ses données, les résumés et les logos dans un seul fichier,
 `exports/story_radar_interface.html`, qui s'ouvre d'un double-clic sans serveur (pas de bouton
 « Rafraîchir », suivi gardé dans le navigateur). Il contient le logo de Mediawan et des résumés
-d'éditeurs : à partager dans l'équipe, pas à publier (il n'est pas sur GitHub).
+d'éditeurs : à partager dans l'équipe, pas à publier (il n'est pas sur GitHub). Le fichier est
+écrit tout en ASCII (chaque accent sous forme de code, `&#xE9;` ou `é`) : un envoi par mail
+l'avait reconverti en Latin-1 et tous les accents s'affichaient en « � ».
 
 ## Comment c'est rangé
 

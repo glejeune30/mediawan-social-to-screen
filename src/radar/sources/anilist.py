@@ -9,6 +9,7 @@ We only read public, aggregate data about series. No user data is collected.
 """
 from __future__ import annotations
 
+import html
 import re
 import time
 
@@ -113,7 +114,7 @@ def _clean_text(text: str | None, limit: int = 600) -> str | None:
     """Plain text from an AniList description: no tags, no source notes, at most `limit` characters."""
     if not text:
         return None
-    t = re.sub(r"<[^>]+>", " ", text)
+    t = html.unescape(re.sub(r"<[^>]+>", " ", text))          # tags out first, then &mdash; -> —
     t = re.sub(r"\(Source:[^)]*\)", "", t, flags=re.I)
     t = re.sub(r"\s+", " ", t).strip()
     return t if len(t) <= limit else t[:limit].rsplit(" ", 1)[0] + "…"

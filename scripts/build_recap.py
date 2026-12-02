@@ -143,11 +143,11 @@ def main() -> None:
 <section>
   <h2>2. Comment le radar décide</h2>
   <div class="three">
-    <div><h3>1 · Le buzz accélère-t-il ?</h3><p>Webtoons, mangas, manhua, light novels : gain de fans AniList sur 90 jours.
+    <div><h3>1 · Le buzz accélère-t-il&nbsp;?</h3><p>Webtoons, mangas, manhua, light novels : gain de fans AniList sur 90 jours.
       Livres : ajouts de lecteurs Open Library sur 24 h contre la semaine d'avant. Chaque histoire est classée parmi celles
       de son format.</p></div>
-    <div><h3>2 · Se propage-t-il ?</h3><p>Sa page Wikipedia est récente, ou ses vues montent d'au moins 25 %.</p></div>
-    <div><h3>3 · Le grand public l'ignore-t-il ?</h3><p>Pas de page Wikipedia en anglais, ou moins de 6 000 vues par
+    <div><h3>2 · Se propage-t-il&nbsp;?</h3><p>Sa page Wikipedia est récente, ou ses vues montent d'au moins 25 %.</p></div>
+    <div><h3>3 · Le grand public <span class="nw">l'ignore-t-il&nbsp;?</span></h3><p>Pas de page Wikipedia en anglais, ou moins de 6 000 vues par
       mois.</p></div>
   </div>
   <p class="formula">Score = 100 × (0,60 × accélération + 0,25 × méconnaissance + 0,15 × diffusion)</p>
@@ -296,7 +296,7 @@ h3 {{ font-size: 10.5pt; margin: 0 0 4px; color: #5B3F8C; }}
 section {{ break-inside: auto; }}
 .tldr ul {{ margin: 0 0 10px 18px; padding: 0; }}
 .tldr li {{ margin-bottom: 4px; }}
-.kpis {{ display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }}
+.kpis {{ display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; break-inside: avoid; }}
 .kpis div {{ background: #F1EEF7; border-radius: 10px; padding: 9px 12px; }}
 .kpis b {{ display: block; font-size: 17pt; line-height: 1.1; }}
 .kpis b.hot {{ color: #FF5A4E; }}
@@ -306,9 +306,10 @@ tr {{ break-inside: avoid; }}
 th {{ text-align: left; background: #F1EEF7; font-size: 9pt; padding: 5px 7px; }}
 td {{ padding: 5px 7px; border-bottom: 1px solid #E4E0EC; vertical-align: top; font-size: 9.5pt; }}
 table.compact td, table.compact th {{ padding: 3px 7px; }}
-.three {{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }}
+.three {{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; break-inside: avoid; }}
 .three div {{ background: #F1EEF7; border-radius: 10px; padding: 9px 11px; }}
 .three p {{ margin: 0; font-size: 9.5pt; }}
+.nw {{ white-space: nowrap; }}
 .formula {{ font-family: Cambria, Georgia, serif; font-size: 12pt; text-align: center; margin: 10px 0; }}
 .pill {{ display: inline-block; border-radius: 999px; padding: 1px 9px; font-weight: 700; font-size: 8.5pt; white-space: nowrap; }}
 .act {{ background: #FF5A4E; color: #fff; }} .prio {{ background: #E9A23B; color: #1F1A2E; }}
