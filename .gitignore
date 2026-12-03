@@ -38,6 +38,8 @@ web/data/synopses.json
 exports/story_radar_interface.html
 exports/Story_Radar_recap_equipe.pdf
 exports/recap/
+# On the Grill 2: the deck (Mediawan logo), the speakers' script and the methods document, for the team
+exports/otg2/
 
 # copy of exports/story_radar.html at the root of the folder, for convenience
 /story_radar.html
