@@ -212,6 +212,36 @@ function largeLesson(L) {
     liste que les animes : leurs adaptations en séries coréennes ou chinoises n'y figurent pas.</div>`;
 }
 
+/** The large bench's complement: films and series in live action count as adaptations too (fixed on
+ *  2 Dec before fetching their data). Reference and complement side by side, for each rule. */
+function liveActionSection(LL, L) {
+  if (!LL || !L) return "";
+  const la = LL.live_action || {};
+  const cell = (a) => `<td class="num">${a.seen}/${a.adapted}</td>
+    <td class="num">${a.vs_chance_within_formats ? `<b>×${fx(a.vs_chance_within_formats)}</b><div class="muted" style="font-size:12px">${fx2(a.vs_chance_within_formats_ci[0])} à ${fx2(a.vs_chance_within_formats_ci[1])}</div>` : "—"}</td>
+    <td class="num">${a.monthly_lift_within_formats ? `<b>×${fx(a.monthly_lift_within_formats)}</b><div class="muted" style="font-size:12px">${fx2(a.monthly_lift_within_formats_ci[0])} à ${fx2(a.monthly_lift_within_formats_ci[1])}</div>` : "—"}</td>`;
+  const rows = ["live", "big", "sustained", "no_filter"].filter((id) => LL.by_rule[id] && L.by_rule[id]).map((id) => `<tr class="${id === "live" ? "row-adopted" : ""}">
+      <td><b>${esc((LARGE_RULES[id] || [id])[0])}</b></td>${cell(L.by_rule[id].all)}${cell(LL.by_rule[id].all)}</tr>`).join("");
+  const w = (f) => LL.by_format[f] ? `${LL.by_format[f].adapted} sur ${LL.by_format[f].stories}` : "—";
+  return `
+  <section class="card fade-in">
+    <div class="card-head"><h2>Et en comptant aussi les séries et films ?</h2>
+      <span class="hint">Complément fixé le 2 décembre avant de récupérer ses données ; le résultat de référence reste celui du dessus.</span></div>
+    <p class="muted" style="font-size:13px;margin:0 0 12px">AniList ne liste que les anime : un webtoon adapté en série coréenne y
+      passe pour « jamais adapté ». Ici, une série ou un film en prises de vues réelles « tiré de » l'histoire sur Wikidata
+      compte aussi ; sa date est le jour où sa fiche Wikidata est créée, ou 6 mois avant sa sortie si c'est plus tôt.
+      Wikidata connaît ${la.stories_with_items ?? "?"} des ${L.by_format.all.stories + Object.values(L.excluded || {}).reduce((t, v) => t + v, 0)} histoires
+      du banc ; il y trouve ${la.stories_adapted_in_live_action ?? "?"} adaptations en prises de vues réelles, dont
+      ${la.of_which_without_anime ?? "?"} sans anime.</p>
+    <div class="table-wrap" style="box-shadow:none;border:1px solid var(--line)"><table class="bench">
+      <thead><tr><th rowspan="2">Règle</th><th colspan="3">Anime seulement (référence)</th><th colspan="3">Anime, séries et films</th></tr>
+        <tr><th>Vues à temps</th><th>Face au hasard</th><th>Mois par mois</th><th>Vues à temps</th><th>Face au hasard</th><th>Mois par mois</th></tr></thead>
+      <tbody>${rows}</tbody></table></div>
+    <div class="fmt-split"><span><b>Adaptées, anime, séries et films</b> : mangas ${w("Manga")}, webtoons ${w("Webtoon")},
+      manhua ${w("Manhua")}</span></div>
+  </section>`;
+}
+
 /** The twins, tested like the rules: leave one story out, look at its 3 nearest bench stories. */
 function twinsSection(t) {
   if (!t) return "";
@@ -298,6 +328,7 @@ export function render(el, store) {
   ${largeHeadline(d.benchLarge)}
 
   ${largeBenchSection(d.benchLarge)}
+  ${liveActionSection(d.benchLargeLive, d.benchLarge)}
   ${benchSection(b)}
   ${twinsSection(d.twinsTest)}` : ""}
 

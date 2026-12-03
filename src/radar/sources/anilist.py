@@ -22,17 +22,18 @@ ENDPOINT = "https://graphql.anilist.co"
 PAUSE = 2.2  # seconds between calls, to stay under the public rate limit
 
 LIST_QUERY = """
-query ($page: Int, $perPage: Int, $country: CountryCode, $formats: [MediaFormat]) {
+query ($page: Int, $perPage: Int, $type: MediaType, $country: CountryCode, $formats: [MediaFormat]) {
   Page(page: $page, perPage: $perPage) {
-    media(type: MANGA, countryOfOrigin: $country, format_in: $formats, isAdult: false, sort: TRENDING_DESC) {
+    media(type: $type, countryOfOrigin: $country, format_in: $formats, isAdult: false, sort: TRENDING_DESC) {
       id
       format
       countryOfOrigin
-      title { romaji english }
+      title { romaji english native }
       siteUrl
       status
       startDate { year month }
       chapters
+      source(version: 3)
       description(asHtml: false)
       genres
       popularity
@@ -41,12 +42,18 @@ query ($page: Int, $perPage: Int, $country: CountryCode, $formats: [MediaFormat]
       averageScore
       stats { statusDistribution { status amount } }
       coverImage { large }
+      studios(isMain: true) { nodes { name } }
       staff(perPage: 3, sort: RELEVANCE) { edges { role node { name { full } } } }
       relations { edges { relationType node { type format status startDate { year } } } }
     }
   }
 }
 """
+# what an anime is adapted from (AniList's "source"), in the words of the interface
+ANIME_SOURCE = {"ORIGINAL": "Original", "MANGA": "Manga", "LIGHT_NOVEL": "Light novel", "WEB_NOVEL": "Web novel",
+                "NOVEL": "Novel", "VIDEO_GAME": "Video game", "WEBTOON": "Webtoon", "VISUAL_NOVEL": "Visual novel",
+                "GAME": "Game", "DOUJINSHI": "Doujinshi", "ANIME": "Anime", "MULTIMEDIA_PROJECT": "Multimedia project",
+                "PICTURE_BOOK": "Picture book", "COMIC": "Comic", "LIVE_ACTION": "Live action", "OTHER": "Other"}
 
 TRENDS_QUERY = """
 query ($ids: [Int], $gt: Int, $lt: Int, $page: Int) {
@@ -120,14 +127,17 @@ def _clean_text(text: str | None, limit: int = 600) -> str | None:
     return t if len(t) <= limit else t[:limit].rsplit(" ", 1)[0] + "…"
 
 
-def trending_webtoons(n: int = 60, country: str | None = "KR", formats=("MANGA",)) -> pd.DataFrame:
+def trending_webtoons(n: int = 60, country: str | None = "KR", formats=("MANGA",),
+                      media_type: str = "MANGA") -> pd.DataFrame:
     """The n series with the most activity right now on AniList (non-adult).
     country: "KR" for webtoons (manhwa), "JP" for manga, "CN" for manhua, None for all.
-    formats: ("MANGA",) for comics, ("NOVEL",) for light novels and web novels."""
+    formats: ("MANGA",) for comics, ("NOVEL",) for light novels and web novels; with
+    media_type="ANIME", ("TV", "ONA", "MOVIE") for anime series and films."""
+    anime = media_type == "ANIME"
     rows, page = [], 1
     while len(rows) < n:
         # always 50 per page: AniList pages are numbered for a fixed page size
-        variables = {"page": page, "perPage": 50, "formats": list(formats)}
+        variables = {"page": page, "perPage": 50, "type": media_type, "formats": list(formats)}
         if country:   # AniList reads an explicit null as "no country": leave the filter out instead
             variables["country"] = country
         data = _post(LIST_QUERY, variables)
@@ -136,10 +146,12 @@ def trending_webtoons(n: int = 60, country: str | None = "KR", formats=("MANGA",
             break
         for m in media:
             reading = {s["status"]: s["amount"] for s in ((m.get("stats") or {}).get("statusDistribution") or [])}
+            studios = [s["name"] for s in ((m.get("studios") or {}).get("nodes") or []) if s.get("name")]
             rows.append({
                 "source_id": m["id"],
                 "title": m["title"]["english"] or m["title"]["romaji"],
                 "alt_title": m["title"]["romaji"],
+                "native_title": m["title"].get("native"),
                 "author": _authors(m),
                 "year": (m.get("startDate") or {}).get("year"),
                 "genres": ", ".join(m.get("genres") or []),
@@ -150,11 +162,18 @@ def trending_webtoons(n: int = 60, country: str | None = "KR", formats=("MANGA",
                 "favourites": m["favourites"],
                 "trending": m["trending"],
                 "avg_score": m.get("averageScore"),             # 0-100, readers' average rating
-                "reading_now": reading.get("CURRENT"),           # fans reading it right now
+                "reading_now": reading.get("CURRENT"),           # fans reading (or watching) it now
                 "country": m.get("countryOfOrigin"),
-                "adaptation": _adaptation(m),
+                # an anime's own relations are its sequels: its live-action remakes come from Wikidata
+                "adaptation": None if anime else _adaptation(m),
                 "start_month": (m.get("startDate") or {}).get("month"),
                 "synopsis": _clean_text(m.get("description")),
+                "studio": ", ".join(studios[:2]) or None,
+                "based_on": ANIME_SOURCE.get(m.get("source") or "", None) if anime else None,
+                "media_format": m.get("format"),
+                # a later season of an anime already listed (it has a prequel): one entry per series
+                "sequel": anime and any(e.get("relationType") == "PREQUEL" and e["node"].get("type") == "ANIME"
+                                        for e in (m.get("relations") or {}).get("edges", [])),
             })
         page += 1
     # the ranking can move between two pages: keep one line per series

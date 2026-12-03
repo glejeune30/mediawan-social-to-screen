@@ -62,6 +62,20 @@ def _get(url: str, params: dict | None = None, retries: int = 5) -> requests.Res
     return r
 
 
+TOP = "https://wikimedia.org/api/rest_v1/metrics/pageviews/top/{project}/all-access/{year}/{month:02d}/all-days"
+
+
+def top_articles(project: str, year: int, month: int) -> pd.DataFrame:
+    """The 1,000 most viewed articles of a Wikipedia in one month: article, views, rank."""
+    r = _get(TOP.format(project=project, year=year, month=month))
+    if r.status_code == 404:          # month not published yet
+        return pd.DataFrame(columns=["article", "views", "rank"])
+    r.raise_for_status()
+    items = r.json()["items"][0]["articles"]
+    return pd.DataFrame([{"article": a["article"].replace("_", " "), "views": a["views"], "rank": a["rank"]}
+                         for a in items])
+
+
 def monthly_pageviews(article: str, start: str = "2015-07-01", end: str = "2026-10-31",
                       project: str = "en.wikipedia") -> pd.DataFrame:
     """Monthly human pageviews of one article. Returns columns date, value."""

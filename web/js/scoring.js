@@ -1,7 +1,7 @@
 // Story Radar — scoring engine (runs in the browser, so every setting changes the results live).
 // With DEFAULT_SETTINGS it reproduces the Python pipeline (src/radar/watchlist.py).
 import { activeExtensions } from "./extensions/index.js";
-import { FORMAT_KIND, SHOW_KEY, PRIORITY_FANS } from "./config.js";
+import { FORMAT_KIND, SHOW_KEY, PRIORITY_FANS, SCREEN, HOME_VIEWS, LANG_FR } from "./config.js";
 
 /** Percentile rank like pandas rank(pct=True): ties get their average rank; null stays null. */
 export function pctRank(values) {
@@ -29,7 +29,8 @@ export function awareness(views) {
 
 export function inScope(story, s) {
   if (s[SHOW_KEY[story.format]] === false) return false;   // missing setting (older saves) = shown
-  if (story.format !== "Book" && (story.s.fansNow ?? 0) < s.minFans) return false;
+  // fans: stories followed on AniList only (series and films count views, not fans)
+  if (story.format !== "Book" && !HOME_VIEWS.has(story.format) && (story.s.fansNow ?? 0) < s.minFans) return false;
   if (story.format === "Book" && (story.s.readers ?? 0) < s.minReaders) return false;
   return activeExtensions(s).every((e) => !e.keep || safe(e, () => e.keep(story, s), true) !== false);
 }
@@ -74,12 +75,14 @@ export function scoreAll(stories, s) {
       spread: (s.wSpread / wSum) * r.spreading,
     };
     r.baseScore = Math.round(100 * (r.parts.accel + r.parts.unaware + r.parts.spread));
-    const top = r.accel >= s.actNowPct / 100 && r.unknown;
+    // not looked up on Wikipedia yet (it refused our searches): no "Act now" before it is checked
+    r.unchecked = r.s.wikiChecked === false;
+    const top = r.accel >= s.actNowPct / 100 && r.unknown && !r.unchecked;
     // AniList stories: does the acceleration last? (top of its format N of the last 4 months)
     r.hotMonths = r.gpct ? r.gpct.filter((p) => p !== null && p > s.actNowPct / 100).length : null;
     const lasting = Boolean(r.gpct) && s.sustainMonths > 0;
     r.sustainNeed = lasting ? s.sustainMonths : null;
-    let act = lasting ? r.hotMonths >= s.sustainMonths && r.unknown : top;
+    let act = lasting ? r.hotMonths >= s.sustainMonths && r.unknown && !r.unchecked : top;
     if (act && s.bigOnly && PRIORITY_FANS[r.format] !== undefined) act = big(r);   // tested formats only
     r.toConfirm = !r.adapted && lasting && top && !act;                   // strong now, not for long yet
     r.waiting = !r.adapted && act && s.actNowNeedsSpread && !r.spreading;   // needs a 2nd source
@@ -111,11 +114,19 @@ export const k = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1).replace(".", ",")} M
 function reasons(r) {
   const top = Math.max(1, Math.round((1 - r.accel) * 100));
   const out = [];
-  if (r.format !== "Book") {
+  if (HOME_VIEWS.has(r.format)) {     // series and films: their audience at home, on Wikipedia
+    const kind = FORMAT_KIND[r.format];
+    const lang = LANG_FR[r.screen?.lang] || "sa langue";
+    const rank = r.screen?.topRank ? ` (${r.screen.topRank}e page la plus lue le mois dernier)` : "";
+    out.push(r.s.growth90d === null || r.s.growth90d === undefined
+      ? `Nouvelle chez elle : page Wikipedia en ${lang} de moins de 3 mois, déjà ${k(r.s.fansNow)} vues${rank} (top ${top} % des ${kind} ${kind === "séries" ? "suivies" : "suivis"})`
+      : `Audience chez elle (Wikipedia en ${lang}) ${r.s.growth90d >= 0 ? "+" : ""}${(r.s.growth90d * 100).toFixed(1).replace(".", ",")} % en 3 mois, ${k(r.s.fansNow)} vues en 2 ans${rank} (top ${top} % des ${kind} ${kind === "séries" ? "suivies" : "suivis"})`);
+    if (r.hotMonths >= 1) out.push(`Parmi les ${kind} dont l'audience monte le plus ${r.hotMonths} mois sur les 4 derniers${r.hotMonths >= 3 ? " : l'accélération dure" : ""}`);
+  } else if (r.format !== "Book") {
     const kind = FORMAT_KIND[r.format] || "histoires";
     out.push(r.s.growth90d === null || r.s.growth90d === undefined
-      ? `Nouveau sur AniList (moins de 90 jours d'historique), déjà ${k(r.s.fansNow)} fans (top ${top} % des ${kind} suivis)`
-      : `Base de fans AniList ${r.s.growth90d >= 0 ? "+" : ""}${(r.s.growth90d * 100).toFixed(1).replace(".", ",")} % en 90 jours, ${k(r.s.fansNow)} fans aujourd'hui (top ${top} % des ${kind} suivis)`);
+      ? `Nouveau sur AniList (moins de 90 jours d'historique), déjà ${k(r.s.fansNow)} fans (top ${top} % des ${kind} ${kind === "séries" ? "suivies" : "suivis"})`
+      : `Base de fans AniList ${r.s.growth90d >= 0 ? "+" : ""}${(r.s.growth90d * 100).toFixed(1).replace(".", ",")} % en 90 jours, ${k(r.s.fansNow)} fans aujourd'hui (top ${top} % des ${kind} ${kind === "séries" ? "suivies" : "suivis"})`);
     if (r.hotMonths >= 1) {
       out.push(r.hotMonths >= 3
         ? `Parmi les ${kind} qui gagnent le plus de fans ${r.hotMonths} mois sur les 4 derniers : l'accélération dure`
@@ -128,7 +139,8 @@ function reasons(r) {
     out.push(`Lecteurs Open Library : ${Math.round(r.s.last24h ?? 0)} ajouts sur les dernières 24 h, contre ${Math.round(r.s.prevDaysAvg ?? 0)} par jour la semaine d'avant (top ${top} % des livres suivis)`);
   }
   const v = r.s.wikiViews;
-  if (v === null || v === undefined) out.push("Pas encore de page Wikipedia en anglais : le grand public ne la connaît pas");
+  if (r.unchecked) out.push("Pas encore vérifiée sur Wikipedia (qui a refusé nos recherches cette semaine) : pas d'alerte « Agir maintenant » avant la prochaine collecte");
+  else if (v === null || v === undefined) out.push("Pas encore de page Wikipedia en anglais : le grand public ne la connaît pas");
   else {
     const m = r.s.wikiMomentum;
     const trend = m && m < 999 && m >= 1.25 ? `, en hausse de ${Math.round((m - 1) * 100)} % sur 6 mois`
@@ -137,6 +149,7 @@ function reasons(r) {
   }
   if (r.waiting) out.push("Accélère fort, mais sa page Wikipedia ne confirme pas encore (réglage « double confirmation ») : à préparer en attendant");
   if (r.adapted) out.push(`Déjà adaptée : ${r.adaptation || "adaptation listée"}`);
+  else if (SCREEN.has(r.format)) out.push("Aucun remake en prises de vues réelles listé sur Wikidata : vérifier les droits de remake auprès du producteur");
   else if (r.format !== "Book") out.push("Aucun anime listé sur AniList : vérifier les droits en prises de vues réelles");
   else out.push("Aucune adaptation listée sur Wikipedia : vérifier les droits auprès de l'éditeur");
   for (const x of r.extras) out.push(`${x.reason} (${x.points > 0 ? "+" : ""}${x.points} pts, extension « ${x.label} »)`);
@@ -149,9 +162,12 @@ function reasons(r) {
 export function buyingWindow(r, s) {
   if (r.adapted) return "closed";
   if (r.x?.press?.length) return "check";
-  const big = r.format !== "Book" ? (r.s.fansNow ?? 0) >= s.windowFans : (r.s.wantToRead ?? 0) >= s.windowReaders;
+  // series and films: no fans to count, only the English Wikipedia views below
+  const big = HOME_VIEWS.has(r.format) ? false
+    : r.format !== "Book" ? (r.s.fansNow ?? 0) >= s.windowFans : (r.s.wantToRead ?? 0) >= s.windowReaders;
   if ((r.s.wikiViews ?? 0) >= s.windowViews || big) return "late";
   if (r.accel < s.preparePct / 100) return "early";
+  if (r.unchecked) return "unchecked";       // its notoriety is not known this week
   return r.unknown && !r.spreading ? "open" : "closing";
 }
 

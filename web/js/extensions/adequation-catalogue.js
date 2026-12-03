@@ -13,7 +13,9 @@ export default {
     { key: "fitFormat", type: "select", label: "Format visé", default: "all",
       options: [["all", "Tous les formats"], ["Book", "Livres (série ou film en prises de vues réelles)"],
                 ["Webtoon", "Webtoons (animation ou série)"], ["Manga", "Mangas (animation)"],
-                ["Manhua", "Manhua (animation)"], ["Novel", "Light novels (animation)"]] },
+                ["Manhua", "Manhua (animation)"], ["Novel", "Light novels (animation)"],
+                ["Anime", "Anime (remake en prises de vues réelles)"], ["Series", "Séries étrangères (remake)"],
+                ["Film", "Films étrangers (remake)"]] },
     { key: "fitPoints", type: "range", min: 0, max: 30, step: 1, unit: " pts", default: 10, label: "Bonus" },
   ],
   points(story, s) {

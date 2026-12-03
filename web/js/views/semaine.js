@@ -59,14 +59,15 @@ export function render(el, store, ctx) {
           <ul class="pick-facts">
             <li><b>Pourquoi :</b> ${esc(r.reasons[0])}</li>
             <li><b>Format conseillé :</b> ${esc(adv.label)} (${esc(adv.why)})</li>
-            <li><b>À contacter :</b> ${c.original ? esc(c.original) : "éditeur à identifier"}${c.foreign ? ` · en anglais : ${esc(c.foreign)}` : ""}</li>
+            <li><b>À contacter :</b> ${c.original ? esc(c.original) : c.screen ? "producteur à identifier" : "éditeur à identifier"}${c.foreign ? ` · en anglais : ${esc(c.foreign)}` : ""}</li>
             ${t ? `<li><b>Ressemble à :</b> ${esc(t.title)} (${Math.round(t.sim * 100)} %), acheté ${t.lead > 0 ? `${Math.round(t.lead)} mois après son alerte` : "peu après son alerte"}</li>` : ""}
           </ul>
         </div>
       </section>`;
     }).join("") || `<p class="muted">Aucune histoire avec ces réglages.</p>`}
     <footer class="doc-foot">Story Radar · Business Deep Dive Mediawan × Albert School, Team 21. Sources publiques :
-      AniList, Open Library, Wikipedia, Wikidata, MangaUpdates, presse professionnelle. Le radar repère les candidates tôt ;
+      AniList, Open Library, Wikipedia (en anglais et dans la langue des séries et films), Wikidata, MangaUpdates, presse
+      professionnelle. Le radar repère les candidates tôt ;
       le choix se fait à la lecture et après vérification des droits.</footer>
   </article>`;
   el.querySelector("#doc-print").onclick = () => window.print();

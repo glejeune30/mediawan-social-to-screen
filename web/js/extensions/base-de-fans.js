@@ -13,6 +13,7 @@ export default {
     { key: "fanBasePoints", type: "range", min: 0, max: 20, step: 1, unit: " pts", default: 5, label: "Bonus" },
   ],
   points(story, s) {
+    if (story.format === "Series" || story.format === "Film") return null;   // views, not fans
     const big = story.format !== "Book"
       ? (story.s.fansNow ?? 0) >= s.fanBaseWebtoon
       : (story.s.wantToRead ?? 0) >= s.fanBaseBook;

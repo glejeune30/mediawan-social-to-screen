@@ -5,9 +5,29 @@
 const norm = (g) => ({ "Sci-Fi": "Science fiction", Mystery: "Thriller & mystery", Thriller: "Thriller & mystery",
   Psychological: "Thriller & mystery" }[g] || g);
 
-/** Who to contact: the original publisher first, then those who already bought foreign rights. */
+const SCREEN_FORMATS = new Set(["Anime", "Series", "Film"]);
+// what an anime is adapted from (AniList), in French
+const SOURCE_FR = { Manga: "manga", "Light novel": "light novel", "Web novel": "roman web", Novel: "roman",
+  "Video game": "jeu vidéo", Game: "jeu", Webtoon: "webtoon", "Visual novel": "visual novel", Comic: "BD",
+  "Picture book": "livre illustré", "Multimedia project": "projet multimédia", "Live action": "film ou série", Other: "autre" };
+
+/** Who to contact: the original publisher first, then those who already bought foreign rights.
+ *  Works already on screen: the producer or the studio (remake rights), and the work they come from. */
 export function contact(r) {
   const x = r.x || {};
+  if (SCREEN_FORMATS.has(r.format)) {
+    const sc = r.screen || {};
+    const maker = sc.studio || null;
+    const search = (who) => `https://www.google.com/search?q=${encodeURIComponent(`${who} remake rights "${r.title}"`)}`;
+    return {
+      screen: true, original: maker, foreign: null,
+      source: maker ? (r.format === "Anime" ? "AniList" : "Wikidata") : null,
+      roleLabel: r.format === "Anime" ? "Studio" : "Production",
+      basedOn: sc.basedOn || null, network: sc.network || null, native: sc.native || null,
+      links: maker ? [{ who: maker.split(",")[0].trim(), url: search(maker.split(",")[0].trim()) }] : [],
+      author: r.author || null,
+    };
+  }
   const original = x.muOriginalPublishers || x.wdPublishers || x.olPublishers || null;
   const foreign = r.format !== "Book" ? x.muEnPublishers : null;
   const search = (who) => `https://www.google.com/search?q=${encodeURIComponent(`${who} film TV rights licensing "${r.title}"`)}`;
@@ -24,6 +44,23 @@ export function formatAdvice(r) {
   const g = new Set(r.genres.map(norm));
   const x = r.x || {};
   const has = (...l) => l.some((k) => g.has(k));
+  const from = r.screen?.basedOn;
+  if (r.format === "Anime") {
+    const source = SOURCE_FR[from] || (from || "").toLowerCase();
+    return from && from !== "Original"
+      ? { label: "Série en prises de vues réelles", why: `anime adapté d'une œuvre existante (${source}) : les droits passent par l'éditeur de l'œuvre d'origine, pas seulement par le studio` }
+      : { label: "Série en prises de vues réelles", why: "anime original : les droits de remake sont chez le studio et son comité de production" };
+  }
+  if (r.format === "Series") {
+    return { label: "Remake en série", why: from
+      ? `série tirée de « ${from} » : vérifier qui détient les droits de l'œuvre d'origine avant ceux du format`
+      : "adapter le format (personnages, intrigue) au public français, comme les remakes de séries coréennes ou israéliennes" };
+  }
+  if (r.format === "Film") {
+    return { label: "Remake en film ou mini-série", why: from
+      ? `film tiré de « ${from} » : les droits de l'œuvre d'origine comptent autant que ceux du film`
+      : "un film étranger qui marche chez lui : le remake local est un chemin connu (Perfetti sconosciuti, refait en France sous le titre Le Jeu et dans une vingtaine d'autres pays)" };
+  }
   if (r.format === "Manga") return { label: "Série d'animation", why: "manga : l'anime est le débouché naturel, avec des droits souvent gérés par l'éditeur japonais" };
   if (r.format === "Manhua") return { label: "Série d'animation", why: "manhua : la Chine l'adapte surtout en animation (donghua) ; droits souvent tenus par la plateforme de publication" };
   if (r.format === "Novel") {

@@ -110,6 +110,91 @@ def test_priority_needs_act_now_and_a_big_community():
     assert not out.loc[out["status"] != "Act now", "priority"].any()
 
 
+def test_screen_works_already_adapted_means_a_live_action_remake():
+    """Anime, series and films: 'Already adapted' = a remake or adaptation in live action is listed.
+    An anime's own TV page, its other anime and its 'adapted into' categories do not count."""
+    from radar.watchlist import score
+    n = 6
+    df = pd.DataFrame({
+        "story_id": [f"s{i}" for i in range(n)], "title": ["Some Distinctive Long Title"] * n,
+        "format": ["Anime", "Anime", "Anime", "Series", "Series", "Film"],
+        "accel_signal": np.linspace(0.0, 0.2, n), "activity_now": np.linspace(0.1, 0.9, n),
+        "fans_now": [90000] * n, "growth_90d": np.linspace(0.0, 0.2, n), "wiki_views_month": [np.nan] * n,
+        "wiki_momentum": [np.nan] * n, "wiki_page_age_months": [np.nan] * n,
+        "wiki_description": ["2024 Japanese anime television series"] * 3 + [None] * 3,
+        "wiki_adapted": [True, False, False, False, False, False],
+        "wd_adapted": [True, True, False, False, True, False],
+        "wd_live_action": [False, True, False, False, False, False],
+        "adaptation": [None, None, None, "Remake or adaptation: X (2026)", None, None],
+        "last_24h": [0] * n, "previous_days_avg": [0] * n})
+    out = score(df).set_index("story_id")
+    adapted = out["status"] == "Already adapted"
+    assert not adapted["s0"]          # its own TV page, an anime film "adapted into" and another anime
+    assert adapted["s1"]              # a live-action film based on it
+    assert not adapted["s2"]
+    assert adapted["s3"] and adapted["s4"] and not adapted["s5"]     # a remake listed, by screen.py or enrich
+    assert not out["priority"].any()   # not tested on the bench: no priority flag
+
+
+def test_no_act_now_before_wikipedia_answers():
+    """A story Wikipedia never answered for (searches refused) has an unknown mainstream, not an
+    unaware one: no 'Act now' until a collection checks it; it stays in 'Prepare'."""
+    from radar.watchlist import score
+    n = 10
+    df = pd.DataFrame({
+        "story_id": [f"s{i}" for i in range(n)], "format": ["Manga"] * n,
+        "accel_signal": np.linspace(0.0, 0.2, n), "activity_now": np.linspace(1, 10, n),
+        "fans_now": [5000] * n, "growth_90d": np.linspace(0.0, 0.2, n), "wiki_views_month": [np.nan] * n,
+        "wiki_momentum": [np.nan] * n, "wiki_page_age_months": [np.nan] * n, "wiki_adapted": [False] * n,
+        "adaptation": [None] * n, "last_24h": [0] * n, "previous_days_avg": [0] * n,
+        "wiki_checked": [True] * 9 + [False]})
+    out = score(df).set_index("story_id")
+    assert out.loc["s9", "status"] == "Prepare"
+    df["wiki_checked"] = True
+    assert score(df).set_index("story_id").loc["s9", "status"] == "Act now"
+
+
+def test_screen_audience_adds_views_up_like_fans():
+    """Series and films: 'fans' = views of the page at home added up over 24 months; growth over 3
+    months; a page with no views 3 months ago is new (no growth)."""
+    from radar.sources import screen, wikipedia
+    last = pd.Timestamp("2026-11-01")
+    months = pd.date_range(last - pd.DateOffset(months=23), last, freq="MS")
+    views = {"Old": [100] * 24, "New": [0] * 22 + [500, 1500]}
+    real = wikipedia.monthly_pageviews
+    wikipedia.monthly_pageviews = lambda a, start, end, project: pd.DataFrame({"date": months, "value": views[a]})
+    try:
+        works = pd.DataFrame({"item": ["Q1", "Q2"], "native": ["Old", "New"], "lang": ["ko", "ko"]})
+        sig, curves = screen.audience(works, last)
+    finally:
+        wikipedia.monthly_pageviews = real
+    old, new = sig.set_index("item").loc["Q1"], sig.set_index("item").loc["Q2"]
+    assert old["fans_now"] == 2400 and abs(old["growth_90d"] - (2400 / 2100 - 1)) < 1e-9
+    assert new["fans_now"] == 2000 and np.isnan(new["growth_90d"])
+    assert old["views_month"] == 100 and len(curves[curves["item"] == "Q2"]) == 2
+
+
+def test_live_action_complement_dates():
+    """The bench complement: the earliest public date of an anime or a live-action work counts; a
+    live-action work is public when its Wikidata item is created, or 6 months before its release."""
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import run_bench_large as bl
+    titles = pd.DataFrame({"id": [1, 2, 3, 4], "anime_ids": ["[10]", "[]", "[]", "[]"]})
+    anime = pd.DataFrame({"anime_id": [10], "first_trend": ["2022-05-01"]})
+    items = pd.DataFrame({"id": [1, 2, 3], "item": ["Q1", "Q2", "Q3"], "how": ["anilist"] * 3})
+    works = pd.DataFrame({"item": ["Q1", "Q2", "Q3"], "work": ["W1", "W2", "W3"], "name": ["a", "b", "c"],
+                          "types": ["Q11424", "Q5398426", "Q63952888"], "genres": ["", "", ""],
+                          "release": ["2023-01-01", "2024-03-01", "2021-01-01"]})
+    t = works["types"].str.split().map(set)
+    works["live_action"] = [bool(a & bl.LIVE_TYPES) and not a & bl.ANIMATED for a in t]
+    works["animated"] = [bool(a & bl.ANIMATED) for a in t]
+    created = pd.DataFrame({"work": ["W1", "W2"], "created": ["2022-01-15", "2024-01-10"]})
+    deal, out = bl.live_action_deals(titles, anime, items, works, created)
+    assert deal[1] == pd.Timestamp("2022-01-15")        # the film's item, before the anime's entry
+    assert deal[2] == pd.Timestamp("2023-09-01")        # 6 months before release, before the item
+    assert out == {3: "animation_not_on_anilist"} and pd.isna(deal[4])
+
+
 def test_bench_double_confirmation_needs_two_sources():
     """The bench's 'double' rule fires only when two sources light up within 3 months, while the
     mainstream still ignores the story; 'community' fires on one source."""

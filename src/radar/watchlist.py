@@ -34,8 +34,14 @@ WEBTOON_WORDS = ("manhwa", "webtoon", "web novel", "comic", "manga", "webcomic",
 SCREEN_COUNTRY = {"Webtoon": ("south korean",), "Manga": ("japanese",), "Manhua": ("chinese",),
                   "Novel": ("japanese", "south korean", "chinese")}
 # what each format is called on its own Wikipedia page, and in the reasons shown to the team
-PAGE_HINT = {"Book": "novel", "Manga": "manga", "Manhua": "manhua", "Novel": '"light novel" OR "web novel"'}
-KIND = {"Book": "books", "Webtoon": "webtoons", "Manga": "mangas", "Manhua": "manhua", "Novel": "light novels"}
+PAGE_HINT = {"Book": "novel", "Manga": "manga", "Manhua": "manhua", "Novel": '"light novel" OR "web novel"',
+             "Anime": "anime"}
+KIND = {"Book": "books", "Webtoon": "webtoons", "Manga": "mangas", "Manhua": "manhua", "Novel": "light novels",
+        "Anime": "anime", "Series": "series", "Film": "films"}
+# works already on screen, watched for their remake rights: anime (AniList), foreign series and films
+# in live action (src/radar/sources/screen.py). "Already adapted" = a live-action remake is listed.
+SCREEN_FORMATS = ("Anime", "Series", "Film")
+WIKIDATA_PAGES = ("Series", "Film")   # their English page comes from Wikidata: no title search
 SCREEN_WORDS = ("television series", "tv series", "miniseries", "drama", "film")
 STATUS_ORDER = ["Act now", "Prepare", "Watch", "Already adapted"]
 ACT_NOW, PREPARE = 0.9, 0.6     # acceleration percentiles: top 10 % / top 40 % of the format
@@ -110,14 +116,15 @@ def _valid(page: dict | None, row) -> bool:
         if " by " in desc and not by_author:
             return False           # same title, other author
         return "novel" in desc or by_author
-    return any(w in desc for w in WEBTOON_WORDS) or (row.format == "Novel" and "novel" in desc)
+    return (any(w in desc for w in WEBTOON_WORDS) or (row.format == "Novel" and "novel" in desc)
+            or (row.format == "Anime" and "anime" in desc))
 
 
 def revalidate(stories: pd.DataFrame) -> pd.DataFrame:
     """Re-check stored matches with the current rules; clear the ones that fail."""
     stories = stories.copy()
     for i, r in stories.iterrows():
-        if isinstance(r.wiki_article, str):
+        if isinstance(r.wiki_article, str) and r.format not in WIKIDATA_PAGES:
             page = {"title": r.wiki_article, "description": r.get("wiki_description") or "",
                     "disambiguation": False}
             if not _valid(page, r):
@@ -137,6 +144,8 @@ def _variants(row) -> list[str]:
         out = [f"{row.title} (manhua)", f"{row.title} (comic)", row.title]
     elif row.format == "Novel":
         out = [f"{row.title} (novel)", f"{row.title} (web novel)", f"{row.title} (light novel)", row.title]
+    elif row.format == "Anime":
+        out = [f"{row.title} (anime)", f"{row.title} (TV series)", f"{row.title} (film)", row.title]
     else:
         out = [f"{row.title} (manhwa)", f"{row.title} (webtoon)", f"{row.title} (web novel)", row.title]
     alt = getattr(row, "alt_title", None)
@@ -165,6 +174,15 @@ def _load_matches() -> pd.DataFrame:
             m[c] = None
     m["checked"] = pd.to_datetime(m["checked"])
     return m[cols].drop_duplicates("story_id", keep="last")
+
+
+def wiki_checked(stories: pd.DataFrame) -> pd.Series:
+    """Was the story looked up on Wikipedia, found or not? Wikipedia sometimes refuses our searches:
+    a story it never answered for is not "unknown to the mainstream", only not checked yet. Series
+    and films get their page from Wikidata."""
+    seen = set(_load_matches()["story_id"])
+    page = stories["wiki_article"].notna() if "wiki_article" in stories else False
+    return stories["story_id"].isin(seen) | stories["format"].isin(WIKIDATA_PAGES) | page
 
 
 def resolve_wikipedia(stories: pd.DataFrame, use_cache: bool = False) -> pd.DataFrame:
@@ -322,14 +340,24 @@ def score(df: pd.DataFrame) -> pd.DataFrame:
     # status
     desc = df.get("wiki_description", pd.Series(index=df.index, dtype=object)).fillna("")
     titles = df["title"] if "title" in df else pd.Series("", index=df.index)
+    screen = df["format"].isin(SCREEN_FORMATS)
+    # a TV series or film page under the title, or an "adapted into" category: for a story only (an
+    # anime's own page is a TV series, and its categories list its anime films)
     live_action = pd.Series([is_screen_adaptation(d, t, f) for d, t, f
-                             in zip(desc, titles, df["format"])], index=df.index)
-    wiki_adapted = df["wiki_adapted"].fillna(False).astype(bool)
-    # Wikidata: a film / series / anime "based on" the story exists or is announced (enrich.py)
-    wd_adapted = (df["wd_adapted"].astype("boolean").fillna(False).astype(bool)
-                  if "wd_adapted" in df else pd.Series(False, index=df.index))
+                             in zip(desc, titles, df["format"])], index=df.index) & ~screen
+    wiki_adapted = df["wiki_adapted"].fillna(False).astype(bool) & ~screen
+    # Wikidata: a film / series / anime "based on" the story exists or is announced (enrich.py); for
+    # an anime, only a film or series in live action counts (its source's other anime do not)
+    wd_any = (df["wd_adapted"].astype("boolean").fillna(False).astype(bool)
+              if "wd_adapted" in df else pd.Series(False, index=df.index))
+    wd_live = (df["wd_live_action"].astype("boolean").fillna(False).astype(bool)
+               if "wd_live_action" in df else pd.Series(False, index=df.index))
+    wd_adapted = np.where(df["format"] == "Anime", wd_live, wd_any)
     adapted = df["adaptation"].notna() | wiki_adapted | live_action | wd_adapted
-    unaware = df["unaware"] >= 0.5
+    # not looked up on Wikipedia yet (it refused our searches): the mainstream is unknown, not
+    # unaware, so no "Act now" until the next collection checks it (wiki_checked, set by the caller)
+    checked = (df["wiki_checked"].astype(bool) if "wiki_checked" in df else pd.Series(True, index=df.index))
+    unaware = (df["unaware"] >= 0.5) & checked
     act = (df["accel"] >= ACT_NOW) & unaware                      # books, and older collections
     if sustained_known and SUSTAIN_MONTHS > 0:
         act = np.where(df["format"] != "Book", (df["hot_months"] >= SUSTAIN_MONTHS) & unaware, act)
@@ -343,6 +371,9 @@ def score(df: pd.DataFrame) -> pd.DataFrame:
     df["priority"] = (df["status"] == "Act now") & (df["fans_now"] >= df["format"].map(PRIORITY_FANS))
     wd_text = (df["wd_adaptations"].fillna("Adaptation listed on Wikidata")
                if "wd_adaptations" in df else pd.Series("Adaptation listed on Wikidata", index=df.index))
+    if "wd_live_adaptations" in df:     # an anime: only its live-action adaptations
+        wd_text = np.where(df["format"] == "Anime", df["wd_live_adaptations"].fillna(wd_text), wd_text)
+        wd_text = pd.Series(wd_text, index=df.index)
     df["adaptation"] = np.where(
         df["adaptation"].notna(), df["adaptation"],
         np.where(live_action, "TV series or film (Wikipedia)",
@@ -351,6 +382,9 @@ def score(df: pd.DataFrame) -> pd.DataFrame:
 
     # plain-language signals
     def fan_signal(r):
+        if r.format in WIKIDATA_PAGES:
+            g = " · new, under 3 months" if pd.isna(r.growth_90d) else f", {r.growth_90d:+.1%} in 3 months"
+            return f"{_k(r.fans_now)} views at home in 24 months{g}"
         if r.format != "Book":
             g = " · new, under 90 days" if pd.isna(r.growth_90d) else f", {r.growth_90d:+.1%} in 90 days"
             return f"{_k(r.fans_now)} fans{g}"
@@ -365,7 +399,15 @@ def score(df: pd.DataFrame) -> pd.DataFrame:
     def why(r):
         top = max(1, round((1 - r.accel) * 100))
         kind = KIND.get(r.format, "webtoons")
-        if r.format != "Book":
+        if r.format in WIKIDATA_PAGES:
+            lang = getattr(r, "native_lang", "")
+            if pd.isna(r.growth_90d):
+                first = (f"New at home (Wikipedia in '{lang}' under 3 months old), {_k(r.fans_now)} views "
+                         f"(top {top}% of tracked {kind})")
+            else:
+                first = (f"Audience at home (Wikipedia in '{lang}') {r.growth_90d:+.1%} in 3 months, "
+                         f"{_k(r.fans_now)} views in 24 months (top {top}% of tracked {kind})")
+        elif r.format != "Book":
             if pd.isna(r.growth_90d):
                 first = (f"New on AniList (less than 90 days of history), already {_k(r.fans_now)} "
                          f"fans (top {top}% of tracked {kind})")
@@ -379,7 +421,9 @@ def score(df: pd.DataFrame) -> pd.DataFrame:
         else:
             first = (f"Open Library readers: {r.last_24h:.0f} logs in the last 24 h against "
                      f"{r.previous_days_avg:.0f} per day the week before (top {top}% of tracked books)")
-        if pd.isna(r.wiki_views_month):
+        if not getattr(r, "wiki_checked", True):
+            second = "Not checked on Wikipedia yet (it refused our searches): no 'Act now' before the next collection"
+        elif pd.isna(r.wiki_views_month):
             second = "No English Wikipedia page yet: the mainstream has not caught on"
         else:
             trend = (f", up {r.wiki_momentum - 1:.0%} versus the 6 months before"
@@ -387,6 +431,8 @@ def score(df: pd.DataFrame) -> pd.DataFrame:
             second = f"Wikipedia: {_k(r.wiki_views_month)} views last month{trend}"
         if isinstance(r.adaptation, str) and r.adaptation:
             third = f"Already adapted: {r.adaptation}"
+        elif r.format in SCREEN_FORMATS:
+            third = "No live-action remake listed on Wikidata (check the remake rights with the producer)"
         elif r.format != "Book":
             third = "No anime adaptation listed on AniList (check live-action rights)"
         else:

@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from radar.config import RAW, PROCESSED, SEEDS  # noqa: E402
-from radar.watchlist import clean_books, revalidate, score  # noqa: E402
+from radar.watchlist import clean_books, revalidate, score, wiki_checked, SCREEN_FORMATS  # noqa: E402
 from radar.enrich import merge_enrichment  # noqa: E402
 
 OUT = ROOT / "web" / "data" / "radar.json"
@@ -49,7 +49,7 @@ def enrichment(r) -> dict:
     items = getattr(r, "press_items", None)
     series = g("wd_series")
     return {
-        "wdAdaptations": g("wd_adaptations"),
+        "wdAdaptations": g("wd_adaptations"), "wdLiveAdaptations": g("wd_live_adaptations"),
         "wdSeries": None if isinstance(series, str) and re.fullmatch(r"Q\d+", series) else series,
         "wdSeriesParts": g("wd_series_parts"), "wdItem": g("wd_item"),
         "wdPublishers": g("wd_publishers"), "olPublishers": g("ol_publishers"),
@@ -88,9 +88,10 @@ def bench() -> dict | None:
             "results": [{k: clean(v) for k, v in row.items()} for row in res[cols].to_dict("records")]}
 
 
-def bench_large() -> dict | None:
-    """The large test bench (scripts/run_bench_large.py): its summary, per rule and per format."""
-    path = PROCESSED / "bench_large_summary.json"
+def bench_large(name: str = "bench_large_summary.json") -> dict | None:
+    """The large test bench (scripts/run_bench_large.py): its summary, per rule and per format; with
+    name="bench_large_live_action_summary.json", its complement with films and series in live action."""
+    path = PROCESSED / name
     return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
 
 
@@ -99,6 +100,7 @@ def main() -> None:
     raw["adaptation"] = raw["adaptation"].where(raw["adaptation"].notna(), None)
     raw["wiki_adapted"] = raw["wiki_adapted"].fillna(False).astype(bool)
     stories = merge_enrichment(clean_books(revalidate(raw)))
+    stories["wiki_checked"] = wiki_checked(stories)        # Wikipedia answered for it, page or not
     ref = score(stories).set_index("story_id")
 
     series = pd.read_csv(PROCESSED / "watchlist_series.csv")
@@ -130,13 +132,18 @@ def main() -> None:
                 ("last24h", "last_24h"), ("prevDaysAvg", "previous_days_avg"),
                 ("trendingZ", "trending_z"), ("readers", "readers"), ("wantToRead", "want_to_read"),
                 ("wikiViews", "wiki_views_month"), ("wikiMomentum", "wiki_momentum"),
-                ("wikiAgeMonths", "wiki_page_age_months")]},
+                ("wikiAgeMonths", "wiki_page_age_months"), ("wikiChecked", "wiki_checked")]},
             "py": {"score": clean(p["score"]), "status": p["status"], "accel": clean(p["accel"]),
                    "unaware": clean(p["unaware"]), "spreading": clean(p["spreading"]),
                    "priority": bool(p.get("priority", False))},
             # fan growth percentile in its format now, 1, 2 and 3 months ago (does it last?)
             "gpct": ([clean(p.get(f"gpct_{i}")) for i in range(4)]
                      if r.format != "Book" and "gpct_0" in p else None),
+            # anime, foreign series and films: original title, who made them, what they come from
+            "screen": ({"native": clean(getattr(r, "native_title", None)), "lang": clean(getattr(r, "native_lang", None)),
+                        "studio": clean(getattr(r, "studio", None)), "network": clean(getattr(r, "network", None)),
+                        "basedOn": clean(getattr(r, "based_on", None)), "topRank": clean(getattr(r, "top_rank", None))}
+                       if r.format in SCREEN_FORMATS else None),
             # what the buzz does not tell: rights, series, reach (src/radar/enrich.py)
             "x": enrichment(r),
             "history": history.get(r.story_id, []),
@@ -166,6 +173,7 @@ def main() -> None:
         "summary": json.loads((PROCESSED / "backtest_summary.json").read_text(encoding="utf-8")),
         "bench": bench(),
         "benchLarge": bench_large(),
+        "benchLargeLive": bench_large("bench_large_live_action_summary.json"),
         "twinsTest": twins.get("test"),
         "genresScreen": (json.loads((PROCESSED / "genres_screen.json").read_text(encoding="utf-8"))
                          if (PROCESSED / "genres_screen.json").exists() else None),

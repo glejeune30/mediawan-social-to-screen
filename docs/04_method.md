@@ -341,8 +341,68 @@ counts them and leaves the reference result above untouched:
   sometimes later). With an anime too, the earliest date counts; the same 3-month margin applies.
 - Same stories, same months, same rules and measures. A story adapted with no usable date stays out.
 
+*Results of the complement* (`scripts/run_bench_large.py --live-action`,
+`data/processed/bench_large_live_action_summary.json`). Wikidata knows 234 of the 480 stories (225
+by their AniList ID, 9 by their title; their MyAnimeList ID adds none). It lists a film or series in
+live action for 25 of them, 11 of which have no anime: these are the 11 the reference left out.
+476 stories, 124 adapted (manga 104 of 198, webtoons 18 of 199, manhua 2 of 79); left out: 2
+adapted in animation unknown to AniList, 2 with too little history.
+
+| Rule | Adaptations seen in time | Against chance, within formats | Month by month, within formats | Median lead |
+|---|---|---|---|---|
+| live (the radar's "Act now") | 82/124 | ×1.08 (0.97–1.18) | ×1.23 (0.88–1.75) | 28.5 months |
+| **big (bigger half of its format)** | 27/124 | **×1.35 (1.05–1.65)** | **×2.35 (1.15–4.98)** | 24.6 |
+| sustained (3 of 4 months) | 56/124 | ×1.13 (0.97–1.29) | ×1.28 (0.81–2.01) | 26.5 |
+| no mainstream filter | 83/124 | ×1.06 (0.96–1.16) | ×1.29 (0.92–1.82) | 28.0 |
+
+The conclusion holds with live action counted: the live rule builds the pool and barely sorts it;
+an acceleration on a big community is still the only variant better than chance for sure. The
+complement cannot fix the webtoons' limit: Wikidata does not know half the bench, so Korean dramas
+adapted from the webtoons it does not know stay invisible, and 18 adaptations among 199 webtoons
+remain too few to judge that format.
+
+## 11. Works already on screen: remake rights (2 Dec, `src/radar/sources/screen.py`)
+
+**Why.** A story can also be bought after a first screen life: a Korean drama remade in France, an
+anime made into a live-action series, a foreign film remade locally. The decision is the same: buy
+early, before the work is known outside its home country and its remake rights get expensive.
+
+**What the radar follows.**
+
+- *Anime* (AniList, 40 a week, later seasons left out): same signals as the manga (fans gained in
+  90 days, AniList activity), with the studio and what the anime is adapted from (AniList's
+  "source").
+- *Foreign series and films in live action* (Wikidata): from 14 remake markets, one Wikipedia
+  language each (Korean, Japanese, Spanish, Italian, German, Turkish, Danish, Swedish, Norwegian,
+  Dutch, Polish, Hebrew, Portuguese, Chinese for Taiwan and Hong Kong), first released in the last
+  24 months. US, British and French productions are left out (another market), and animation too
+  (anime come from AniList). Each week, the works in their Wikipedia's 1,000 most read pages of the
+  last two months are kept, the best placed of each country first (5 series and 3 films).
+- *Their audience at home*: the monthly views of their page in their own language, added up month
+  after month like a number of fans. Acceleration = growth of that total over 3 months (70 %) and
+  the work's place in the top 1,000 last month (30 %, comparable from one language to another),
+  ranked among the works of its format.
+- *The mainstream*: the English Wikipedia page, as for every story (none, or under 6,000 views a
+  month = unaware).
+- *Already adapted*: a remake or an adaptation in live action is listed on Wikidata ("based on" the
+  work, or its "derivative work"). For an anime, its own TV page, its other anime and its "adapted
+  into" categories do not count: only a live-action film or series does.
+- *Contact*: the production company (Wikidata) or the studio (AniList), the broadcaster, and the
+  work it comes from: a series based on a webtoon needs the webtoon's rights too.
+
+**Not tested.** A remake deal has no reliable public date, so these alerts are not checked on the
+past: they are a scouting aid, without the priority flag. Wikipedia measures only part of the
+audience, in 14 languages; a work popular on a streaming platform abroad may already be known while
+its English page is small.
+
 ## Known limits
 
+- **Wikipedia and Wikidata refusals**: both slow down clients that call them too often. A story
+  Wikipedia never answered for has an unknown mainstream, not an unaware one: it gets no "Act now"
+  until a collection checks it (it stays in "Prepare", buying window "notoriety to check";
+  `wiki_checked` in `src/radar/watchlist.py`). A source of the enrichment that does not answer
+  (Wikidata, MangaUpdates, Open Library) keeps its last answer for that story (`keep_last` in
+  `src/radar/enrich.py`).
 - **Survivorship bias**: we start from known successes. The control set is there to correct it.
 - **Launch effect**: every new book accelerates at launch; breadth and the awareness gap are meant
   to separate real phenomena from ordinary launches.

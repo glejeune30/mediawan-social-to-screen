@@ -1,5 +1,5 @@
 // Shared bits for the views.
-import { STATUS } from "../config.js";
+import { STATUS, HOME_VIEWS } from "../config.js";
 import { esc, showTip, hideTip, fmtLabel } from "../ui.js";
 import { k } from "../scoring.js";
 
@@ -18,6 +18,10 @@ export function bindDots(root, store, ctx) {
 }
 
 export function signalShort(r) {
+  if (HOME_VIEWS.has(r.format)) {     // series and films: views of their page at home, over 2 years
+    const g = r.s.growth90d;
+    return `${k(r.s.fansNow ?? 0)} vues chez elle${g === null || g === undefined ? " · nouvelle" : ` · ${g >= 0 ? "+" : ""}${(g * 100).toFixed(1).replace(".", ",")} % / 3 mois`}`;
+  }
   if (r.format !== "Book") {
     const g = r.s.growth90d;
     return `${k(r.s.fansNow ?? 0)} fans${g === null || g === undefined ? " · nouveau" : ` · ${g >= 0 ? "+" : ""}${(g * 100).toFixed(1).replace(".", ",")} % / 90 j`}`;

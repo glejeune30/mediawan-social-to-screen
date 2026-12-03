@@ -38,6 +38,11 @@ each one a weekly emergence score and a status: **Watch**, **Prepare** or **Act 
   better than chance at choosing within each format (×1.10). Only an acceleration on an already big
   community beats chance for sure (×1.40; ×2.2 month by month), while seeing fewer adaptations: the
   radar keeps its rule and flags those alerts as **priority** (`docs/04_method.md`, section 10).
+- **Works already on screen (2 Dec)**: the radar also follows anime (AniList) and foreign series and
+  films in live action from 14 remake markets (Korea, Japan, Spain and Latin America, Italy,
+  Germany, Turkey, the Nordics...), found among the most read pages of their own Wikipedia, for
+  their **remake rights**. Their audience at home is the views of their page in their language.
+  Not tested on the past: a scouting aid, without priority flag (`docs/04_method.md`, section 11).
 - On the Grill 1 deck, speaker script and Q&A prep (`presentation/`).
 - **Story Radar interface** (`web/`), running on live public data without API keys.
 
@@ -83,9 +88,10 @@ by a small Python server (`server.py`, standard library only). In French, for th
 
 The browser recomputes the scores itself, so every setting changes the result at once. With the
 reference settings it gives exactly the Python results (same scores and statuses for the 231
-stories). Live sources: **AniList** (fans of webtoons, manga, manhua and Japanese light novels),
-**Open Library** (book readers),
-**Wikipedia** (mainstream gauge). Rights and potential (`scripts/run_enrich.py`): **Wikidata**
+stories). Live sources: **AniList** (fans of webtoons, manga, manhua, Japanese light novels and
+anime), **Open Library** (book readers), **Wikidata and Wikipedia in 14 languages** (foreign series
+and films: their place in the most read pages at home and their views there,
+`src/radar/sources/screen.py`), **Wikipedia** in English (mainstream gauge). Rights and potential (`scripts/run_enrich.py`): **Wikidata**
 (existing or announced adaptations, book series), **MangaUpdates** (foreign licences, chapters),
 **Open Library** editions (translations), and the RSS feeds of **Deadline, Variety, The Hollywood
 Reporter, Anime News Network**, archived at each collection. Scoring rules: `docs/04_method.md`,
@@ -130,7 +136,8 @@ presentation/
   OTG1_jury_QA.md          expected questions, answers, questions for the jury
   build_deck.py            regenerates the deck from the data
 src/radar/
-  sources/                 anilist, openlibrary, wikipedia, google_trends, youtube, reddit, nyt_bestsellers
+  sources/                 anilist, openlibrary, wikipedia, screen (foreign series and films), google_trends,
+                           youtube, reddit, nyt_bestsellers
   watchlist.py             live watchlist: Wikipedia matching, score, status, reasons
   indicators.py            momentum, alerts (backtest)
   config.py                paths and API keys (read from .env)

@@ -16,6 +16,12 @@ Le serveur (`server.py`) n'utilise que la bibliothèque standard de Python. Il s
 Il faut passer par le serveur : un navigateur refuse d'ouvrir ces fichiers en double-cliquant
 sur `index.html`.
 
+**Anime, séries et films** (depuis le 2 décembre) : le radar suit aussi des œuvres déjà à l'écran,
+pour leurs droits de remake. Elles ont leur secteur sur le radar (« ANIME · SÉRIES · FILMS »), leurs
+cases dans les réglages (Périmètre) et une fiche adaptée : audience chez elles (vues de leur page
+Wikipedia dans leur langue, cumulées) pour les séries et films, producteur ou studio à contacter,
+œuvre d'origine. `SCREEN` et `HOME_VIEWS` dans `js/config.js` disent quels formats sont concernés.
+
 **Pour l'envoyer à quelqu'un** : `python scripts/export_web_standalone.py` assemble toute
 l'interface, ses données, les résumés et les logos dans un seul fichier,
 `exports/story_radar_interface.html`, qui s'ouvre d'un double-clic sans serveur (pas de bouton

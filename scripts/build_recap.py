@@ -81,6 +81,18 @@ def main() -> None:
     L = load("bench_large_summary.json")
     live, big, sus = (L["by_rule"][r]["all"] for r in ("live", "big", "sustained"))
     lf = L["by_format"]
+    # the complement with films and series in live action (scripts/run_bench_large.py --live-action)
+    LL = load("bench_large_live_action_summary.json") if (P / "bench_large_live_action_summary.json").exists() else None
+    complement = ""
+    if LL:
+        cl, cb, la = LL["by_rule"]["live"]["all"], LL["by_rule"]["big"]["all"], LL["live_action"]
+        complement = f"""<tr><td><b>Grand banc, séries et films compris</b></td><td>Complément fixé le 2 décembre : une série
+      ou un film en prises de vues réelles tiré de l'histoire (Wikidata) compte aussi comme adaptation ;
+      {la["stories_adapted_in_live_action"]} trouvés, dont {la["of_which_without_anime"]} sans anime</td><td>{cl["seen"]} des
+      {cl["adapted"]} adaptations vues ; face au hasard : ×{x(cl["vs_chance_within_formats"])} (entre
+      {x(cl["vs_chance_within_formats_ci"][0], 2)} et {x(cl["vs_chance_within_formats_ci"][1], 2)}) ; grande communauté :
+      ×{x(cb["vs_chance_within_formats"])} (entre {x(cb["vs_chance_within_formats_ci"][0], 2)} et
+      {x(cb["vs_chance_within_formats_ci"][1], 2)})</td></tr>"""
     B = load("bench_summary.json")
     otg1, comm = B["by_rule"]["otg1"], B["by_rule"]["community"]
     BT = load("backtest_summary.json")
@@ -91,6 +103,10 @@ def main() -> None:
     thr = L.get("big_threshold_last_12_months", {})
     logo = base64.b64encode((ROOT / "web" / "assets" / "logo.svg").read_bytes()).decode()
     n = meta["stories"]
+    # works already on screen (since 2 Dec): anime, foreign series and films, for their remake rights
+    screen = [(meta.get(k, 0), w) for k, w in (("anime", "anime"), ("series", "séries"), ("films", "films"))]
+    screen_counts = (", et, pour leurs droits de remake, " + ", ".join(f"{c} {w}" for c, w in screen if c)
+                     + " déjà à l'écran") if any(c for c, _ in screen) else ""
 
     body = f"""
 <header class="cover">
@@ -169,11 +185,12 @@ def main() -> None:
 <section>
   <h2>3. Les données</h2>
   <p>{n} histoires au {day(meta["snapshot"])} : {meta.get("webtoons", 0)} webtoons, {meta.get("manga", 0)} mangas,
-  {meta.get("manhua", 0)} manhua, {meta.get("light_novels", 0)} light novels et {meta.get("books", 0)} livres. Données
-  publiques uniquement, API officielles, aucune donnée personnelle.</p>
+  {meta.get("manhua", 0)} manhua, {meta.get("light_novels", 0)} light novels, {meta.get("books", 0)} livres{screen_counts}.
+  Données publiques uniquement, API officielles, aucune donnée personnelle.</p>
   <table>
     <tr><th>Source</th><th>Ce qu'elle mesure</th></tr>
-    <tr><td><b>AniList</b></td><td>Fans des webtoons (Corée), mangas (Japon), manhua (Chine) et light novels (Japon), avec leur historique jour par jour</td></tr>
+    <tr><td><b>AniList</b></td><td>Fans des webtoons (Corée), mangas (Japon), manhua (Chine), light novels (Japon) et anime, avec leur historique jour par jour</td></tr>
+    <tr><td><b>Wikipedia dans leur langue</b></td><td>Séries et films étrangers récents : leur place dans les 1 000 pages les plus lues chez eux, et les vues de leur page (14 langues)</td></tr>
     <tr><td><b>Open Library</b></td><td>Lecteurs de livres : ajouts « à lire » des dernières 24 h</td></tr>
     <tr><td><b>Wikipedia</b></td><td>Le grand public : la page existe-t-elle, combien de vues par mois</td></tr>
     <tr><td><b>Wikidata</b></td><td>Adaptations existantes ou annoncées, séries de livres, éditeurs, genres adaptés à l'écran chaque année</td></tr>
@@ -197,6 +214,7 @@ def main() -> None:
     <tr><td><b>Banc de test</b></td><td>19 adaptations, 21 histoires jamais adaptées, 4 règles</td><td>{otg1["seen"]} sur {otg1["adapted"]} vues, {round(otg1["median_lead_months"])} mois avant ; mais {otg1["false_alarms"]} témoins sur {otg1["controls"]} sonnent aussi : précision {pct(otg1["precision"])} contre {pct(B["base_rate"])} au hasard</td></tr>
     <tr><td><b>Grand banc</b></td><td>{lf["all"]["stories"]} mangas, webtoons et manhua choisis automatiquement, 8 règles fixées avant de récupérer les données</td><td>Le radar voit {live["seen"]} des {live["adapted"]} adaptations, {round(live["median_lead_months"])} mois avant ; face au hasard dans chaque format : ×{x(live["vs_chance_within_formats"])} (entre {x(live["vs_chance_within_formats_ci"][0], 2)} et {x(live["vs_chance_within_formats_ci"][1], 2)})</td></tr>
     <tr><td><b>Grande communauté</b></td><td>La seule variante qui fait mieux à coup sûr</td><td>×{x(big["vs_chance_within_formats"])} face au hasard (entre {x(big["vs_chance_within_formats_ci"][0], 2)} et {x(big["vs_chance_within_formats_ci"][1], 2)}), {x(big["monthly_lift_within_formats"])} fois plus d'alertes par mois pour une future adaptation ; mais {big["seen"]} adaptations vues au lieu de {live["seen"]}</td></tr>
+    {complement}
     <tr><td><b>Autres variantes</b></td><td>Accélération qui dure, note des lecteurs, lecteurs actifs</td><td>Pas de gain net (accélération qui dure : ×{x(sus["vs_chance_within_formats"])}, intervalle qui touche 1)</td></tr>
     <tr><td><b>Jumeaux</b></td><td>Chaque histoire du banc comparée à ses 3 plus proches voisines</td><td>{pct(T["accuracy"])} de bonnes réponses contre {pct(T["majority_rate"])} sans réfléchir : ils expliquent une histoire, ils ne prédisent pas un achat</td></tr>
     <tr><td><b>Genres à l'écran</b></td><td>Films et séries adaptés d'un livre, manga ou webtoon, {G["recent_years"][0]}–{G["recent_years"][1]} (Wikidata)</td><td>Déjà très adaptés : {", ".join(GENRES_FR.get(c, c.lower()) for c in crowded)} ; encore rares : {", ".join(GENRES_FR.get(r, r.lower()) for r in rare)}</td></tr>

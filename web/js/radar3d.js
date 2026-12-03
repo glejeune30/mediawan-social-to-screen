@@ -2,7 +2,7 @@
 // like on the 2D radar (books on the left, webtoons on the right, closer to the centre = higher
 // score) and rising as high as its score. Drag to turn it; hover a beacon for a summary, click it to
 // open the story. The colours come from the theme (CSS variables).
-import { STATUS, comicsLabel } from "./config.js";
+import { STATUS, radarSectors, radarAngle } from "./config.js";
 import { hash } from "./charts.js";
 import { esc, showTip, hideTip } from "./ui.js";
 
@@ -22,11 +22,15 @@ export function mountRadar3D(host, rows, { onOpen, animate = true } = {}) {
   const reduce = !animate || matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   // story positions on the plate, as on the 2D radar (angle from 12 o'clock, clockwise)
+  const sectors = radarSectors(rows);
   const beacons = rows.map((r) => {
     const t = (hash(r.id) % 997) / 997;
-    const deg = (r.format !== "Book" ? 14 : 194) + t * 152;
+    const deg = radarAngle(sectors, r, t);
     return { r, a: (deg * Math.PI) / 180, d: 0.08 + 0.92 * (1 - r.score / 100), st: STATUS[r.status] };
   });
+  // a label in the middle of each sector (two halves: left and right, as before)
+  const sectorLabels = sectors.map((s) => [s.label, (((sectors.length === 2 ? (s.id === "books" ? 270 : 90)
+    : s.from + s.span / 2)) * Math.PI) / 180]);
 
   let W = 0, H = 0, dpr = 1, phi = -0.35, drag = null, hover = null, raf = 0, t0 = performance.now();
   // the plate (2 x R x tilt high) and the tallest beacon (0.62 R) must fit, labels included
@@ -77,12 +81,20 @@ export function mountRadar3D(host, rows, { onOpen, animate = true } = {}) {
       ellipse(G.cx, G.cy, rr, rr * G.tilt); g.lineWidth = 1; g.strokeStyle = C.ring; g.stroke();
       g.fillStyle = C.muted; g.fillText(String(s), G.cx, G.cy + rr * G.tilt + 13);
     }
-    // the line between books and webtoons, turning with the plate
+    // the lines between the sectors, turning with the plate (two halves: one line across, as before)
     const split = (ang) => { const u = Math.sin(ang), w = -Math.cos(ang);
       return [u * Math.cos(phi) - w * Math.sin(phi), u * Math.sin(phi) + w * Math.cos(phi)]; };
-    const [u1, w1] = split(0), [u2, w2] = split(Math.PI);
     g.setLineDash([4, 6]); g.strokeStyle = C.ring2; g.beginPath();
-    g.moveTo(G.cx + u1 * G.R, G.cy + w1 * G.R * G.tilt); g.lineTo(G.cx + u2 * G.R, G.cy + w2 * G.R * G.tilt); g.stroke();
+    if (sectors.length === 2) {
+      const [u1, w1] = split(0), [u2, w2] = split(Math.PI);
+      g.moveTo(G.cx + u1 * G.R, G.cy + w1 * G.R * G.tilt); g.lineTo(G.cx + u2 * G.R, G.cy + w2 * G.R * G.tilt);
+    } else {
+      for (const s of sectors) {
+        const [u, w] = split(((s.from - 7) * Math.PI) / 180);
+        g.moveTo(G.cx, G.cy); g.lineTo(G.cx + u * G.R, G.cy + w * G.R * G.tilt);
+      }
+    }
+    g.stroke();
     g.setLineDash([]);
     // the sweep
     if (!reduce) {
@@ -122,7 +134,7 @@ export function mountRadar3D(host, rows, { onOpen, animate = true } = {}) {
       p.b.screen = { x: p.hx, y: p.hy, depth: p.depth };
     }
     // sector labels, turning with the plate: drawn last, on a halo, so the beacons never hide them
-    for (const [label, ang] of [["LIVRES", (270 * Math.PI) / 180], [comicsLabel(rows), (90 * Math.PI) / 180]]) {
+    for (const [label, ang] of sectorLabels) {
       const [u, w] = split(ang);
       g.font = "700 12px 'Segoe UI', system-ui, sans-serif";
       g.globalAlpha = 0.55 + 0.45 * (1 - (w + 1) / 2 * 0.6);

@@ -130,7 +130,7 @@ async function refreshButton(store) {
     else if (s.ok === false) toast("La collecte a échoué : réessayez dans quelques minutes", 6000);
   }
   btn.onclick = async () => {
-    if (!confirm("Récupérer les données de la semaine (AniList, Open Library, Wikipedia) ? Cela prend environ 10 minutes.")) return;
+    if (!confirm("Récupérer les données de la semaine (AniList, Open Library, Wikidata, Wikipedia) ? Cela prend environ 15 minutes.")) return;
     await fetch("api/refresh", { method: "POST" });
     busy(); toast("Collecte lancée : vous pouvez continuer à utiliser le radar", 5000);
     setTimeout(poll, 3000);

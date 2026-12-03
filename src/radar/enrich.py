@@ -44,7 +44,10 @@ FEEDS = {
 }
 DEAL_WORDS = re.compile(r"\b(option|optioned|options|rights|adapt|adaptation|adapting|series|film|"
                         r"movie|anime|develop|developing|greenlit|greenlight|order|orders|ordered|"
-                        r"drama|feature)\b", re.I)
+                        r"drama|feature|remake|remakes|remaking)\b", re.I)
+# a live-action adaptation (for an anime, the only kind that counts as "already adapted")
+ANIMATED_WORDS = ("anime", "animated", "animation", "original video", "original net")
+COMICS_AND_NOVELS = ("Webtoon", "Manga", "Manhua", "Novel")   # the formats MangaUpdates knows
 
 
 def _get(url: str, **kw) -> requests.Response:
@@ -63,22 +66,33 @@ def _get(url: str, **kw) -> requests.Response:
 
 
 # ---- Wikidata ---------------------------------------------------------------------------------
+SPARQL = "https://query.wikidata.org/sparql"
+
+
 def wikidata(articles: dict[str, str]) -> pd.DataFrame:
-    """articles: story_id -> English Wikipedia article. Returns adaptations and series."""
+    """articles: story_id -> English Wikipedia article. Returns adaptations and series.
+    The stories Wikidata did not answer for are listed in the result's attrs["failed"]."""
     rows = {}
-    # 1. the Wikidata item of each article (the API resolves titles exactly, 50 per call)
-    qid = {}
-    items = list(articles.items())
-    for i in range(0, len(items), 50):
-        batch = items[i:i + 50]
-        js = _get("https://www.wikidata.org/w/api.php", params={
-            "action": "wbgetentities", "sites": "enwiki", "props": "sitelinks", "sitefilter": "enwiki",
-            "titles": "|".join(a.replace("_", " ") for _, a in batch), "format": "json"}).json()
-        by_title = {a.replace("_", " "): sid for sid, a in batch}
-        for q, ent in js.get("entities", {}).items():
-            title = ent.get("sitelinks", {}).get("enwiki", {}).get("title")
-            if q.startswith("Q") and title in by_title:
-                qid[q] = by_title[title]
+    failed: set[str] = set()
+    # 1. the Wikidata item of each article, 50 titles per query (Wikidata's query service: its API
+    # refuses bursts). An anime and its manga can share one article: an article -> its stories.
+    stories_of: dict[str, list[str]] = {}
+    for sid, a in articles.items():
+        stories_of.setdefault(a.replace("_", " "), []).append(sid)
+    titles = list(stories_of)
+    qid: dict[str, list[str]] = {}
+    for i in range(0, len(titles), 50):
+        batch = titles[i:i + 50]
+        values = " ".join(json.dumps(t, ensure_ascii=False) + "@en" for t in batch)
+        r = _get(SPARQL, params={"format": "json", "query": f"""SELECT ?item ?name WHERE {{ VALUES ?name {{ {values} }}
+              ?a schema:about ?item ; schema:isPartOf <https://en.wikipedia.org/> ; schema:name ?name . }}"""})
+        if not r.ok:          # Wikidata refusing for now: these stories keep their last answer
+            print(f"   wikidata: {len(batch)} pages skipped ({r.status_code})", flush=True)
+            failed |= {s for t in batch for s in stories_of[t]}
+            continue
+        for b in r.json()["results"]["bindings"]:
+            item = b["item"]["value"].split("/")[-1]
+            qid.setdefault(item, []).extend(stories_of.get(b["name"]["value"], []))
         time.sleep(1)
     # 2. works based on them, and the series they belong to
     qs = list(qid)
@@ -92,36 +106,62 @@ def wikidata(articles: dict[str, str]) -> pd.DataFrame:
           OPTIONAL {{ ?work wdt:P123 ?pub . }}
           SERVICE wikibase:label {{ bd:serviceParam wikibase:language "en". }}
         }} GROUP BY ?work ?adapt ?adaptLabel ?typeLabel ?series ?seriesLabel ?pubLabel"""
-        r = _get("https://query.wikidata.org/sparql", params={"query": q, "format": "json"})
-        r.raise_for_status()
+        r = _get(SPARQL, params={"query": q, "format": "json"})
+        if not r.ok:
+            print(f"   wikidata: adaptations of {len(qs[i:i + 40])} works skipped ({r.status_code})", flush=True)
+            failed |= {s for w in qs[i:i + 40] for s in qid[w]}
+            continue
         for b in r.json()["results"]["bindings"]:
             item = b["work"]["value"].split("/")[-1]
-            sid = qid.get(item)
-            if sid is None:
-                continue
-            row = rows.setdefault(sid, {"story_id": sid, "wd_item": item, "publishers": set(),
-                                        "adaptations": {}, "wd_series": None, "wd_series_parts": None})
-            pub = b.get("pubLabel", {}).get("value")
-            if pub and not re.fullmatch(r"Q\d+", pub):
-                row["publishers"].add(pub)
-            t = b.get("typeLabel", {}).get("value", "").lower()
-            if "adapt" in b and t and any(w in t for w in SCREEN) and not any(w in t for w in NOT_SCREEN):
-                label = b.get("adaptLabel", {}).get("value") or "?"
-                row["adaptations"][label] = t
-            if "series" in b:
-                label = b.get("seriesLabel", {}).get("value")
-                row["wd_series"] = None if re.fullmatch(r"Q\d+", label or "") else label   # unnamed
-                row["wd_series_parts"] = int(b.get("parts", {}).get("value", 0)) or None
+            for sid in qid.get(item, []):
+                row = rows.setdefault(sid, {"story_id": sid, "wd_item": item, "publishers": set(),
+                                            "adaptations": {}, "wd_series": None, "wd_series_parts": None})
+                pub = b.get("pubLabel", {}).get("value")
+                if pub and not re.fullmatch(r"Q\d+", pub):
+                    row["publishers"].add(pub)
+                t = b.get("typeLabel", {}).get("value", "").lower()
+                if "adapt" in b and t and any(w in t for w in SCREEN) and not any(w in t for w in NOT_SCREEN):
+                    label = b.get("adaptLabel", {}).get("value") or "?"
+                    # one entry per work (an anime and a live-action film can share a title), all its types
+                    row["adaptations"].setdefault(b["adapt"]["value"], (label, set()))[1].add(t)
+                if "series" in b:
+                    label = b.get("seriesLabel", {}).get("value")
+                    row["wd_series"] = None if re.fullmatch(r"Q\d+", label or "") else label   # unnamed
+                    row["wd_series_parts"] = int(b.get("parts", {}).get("value", 0)) or None
         time.sleep(2)
     out = []
     for r in rows.values():
-        ad = r.pop("adaptations")
+        ad = [(label, sorted(types, key=len)) for label, types in r.pop("adaptations").values()]
+        live = [(label, types) for label, types in ad
+                if not any(w in t for t in types for w in ANIMATED_WORDS)]
         r["wd_adapted"] = bool(ad)
-        r["wd_adaptations"] = " | ".join(f"{k} ({v})" for k, v in list(ad.items())[:4]) or None
+        r["wd_adaptations"] = " | ".join(f"{k} ({v[0]})" for k, v in ad[:4]) or None
+        r["wd_live_action"] = bool(live)
+        r["wd_live_adaptations"] = " | ".join(f"{k} ({v[0]})" for k, v in live[:4]) or None
         r["wd_publishers"] = ", ".join(sorted(r.pop("publishers"))) or None
         out.append(r)
-    return pd.DataFrame(out, columns=["story_id", "wd_item", "wd_series", "wd_series_parts",
-                                      "wd_adapted", "wd_adaptations", "wd_publishers"])
+    df = pd.DataFrame(out, columns=WD_COLS)
+    df.attrs["failed"] = failed
+    return df
+
+
+WD_COLS = ["story_id", "wd_item", "wd_series", "wd_series_parts", "wd_adapted", "wd_adaptations",
+           "wd_live_action", "wd_live_adaptations", "wd_publishers"]
+MU_COLS = ["story_id", "mu_url", "mu_licensed_en", "mu_en_publishers", "mu_original_publishers",
+           "mu_foreign_publishers", "mu_completed", "mu_chapters", "mu_anime"]
+OL_COLS = ["story_id", "ol_editions", "ol_languages", "ol_publishers"]
+
+
+def keep_last(new: pd.DataFrame, old: pd.DataFrame | None, cols: list[str]) -> pd.DataFrame:
+    """A source that did not answer for a story this time (network cut, refusal): its last known
+    answer for that story, rather than nothing. The failed stories are in new.attrs["failed"]."""
+    failed = new.attrs.get("failed", set())
+    if old is None or not failed:
+        return new
+    known = [c for c in cols if c in old.columns and c != "story_id"]
+    last = old[old["story_id"].isin(failed)][["story_id"] + known].dropna(how="all", subset=known)
+    print(f"   {len(failed)} stories without an answer, {len(last)} keep their last one", flush=True)
+    return pd.concat([new[~new["story_id"].isin(set(last["story_id"]))], last], ignore_index=True)[cols]
 
 
 # ---- MangaUpdates (webtoons) ------------------------------------------------------------------
@@ -130,13 +170,14 @@ def _norm(s: str) -> str:
 
 
 def mangaupdates(webtoons: pd.DataFrame) -> pd.DataFrame:
-    rows = []
+    rows, failed = [], set()
     for r in webtoons.itertuples():
         try:
             res = requests.post("https://api.mangaupdates.com/v1/series/search", headers=HEADERS,
                                 json={"search": r.title, "perpage": 5}, timeout=40).json().get("results", [])
         except Exception as e:  # noqa: BLE001
-            print(f"   mangaupdates: {r.title}: {e}")
+            print(f"   mangaupdates: {r.title}: {type(e).__name__}")
+            failed.add(r.story_id)
             continue
         best = None
         # a web novel and its webtoon often share a title: match the right kind of work
@@ -155,7 +196,8 @@ def mangaupdates(webtoons: pd.DataFrame) -> pd.DataFrame:
             d = requests.get(f"https://api.mangaupdates.com/v1/series/{best['series_id']}",
                              headers=HEADERS, timeout=40).json()
         except Exception as e:  # noqa: BLE001
-            print(f"   mangaupdates: {r.title}: {e}")
+            print(f"   mangaupdates: {r.title}: {type(e).__name__}")
+            failed.add(r.story_id)
             continue
         pubs = d.get("publishers") or []
         english = sorted({p["publisher_name"] for p in pubs if p.get("type") == "English"})
@@ -171,14 +213,14 @@ def mangaupdates(webtoons: pd.DataFrame) -> pd.DataFrame:
             "mu_anime": bool(d.get("anime") and (d["anime"].get("start") or d["anime"].get("end"))),
         })
         time.sleep(1.0)
-    return pd.DataFrame(rows, columns=["story_id", "mu_url", "mu_licensed_en", "mu_en_publishers",
-                                       "mu_original_publishers", "mu_foreign_publishers", "mu_completed",
-                                       "mu_chapters", "mu_anime"])
+    df = pd.DataFrame(rows, columns=MU_COLS)
+    df.attrs["failed"] = failed
+    return df
 
 
 # ---- Open Library (books) ---------------------------------------------------------------------
 def translations(books: pd.DataFrame) -> pd.DataFrame:
-    rows = []
+    rows, failed = [], set()
     for r in books.itertuples():
         work = str(r.story_id).replace("ol-", "")
         try:   # one quick try per book: a slow answer is skipped, not waited for
@@ -186,6 +228,7 @@ def translations(books: pd.DataFrame) -> pd.DataFrame:
                               headers=HEADERS, timeout=(10, 25)).json()
         except Exception:  # noqa: BLE001
             print(f"   open library: no answer for {r.title}", flush=True)
+            failed.add(r.story_id)
             continue
         entries = js.get("entries", [])
         langs = {lang["key"] for e in entries for lang in e.get("languages", []) or []}
@@ -195,7 +238,9 @@ def translations(books: pd.DataFrame) -> pd.DataFrame:
         rows.append({"story_id": r.story_id, "ol_editions": js.get("size", len(entries)),
                      "ol_languages": len(langs), "ol_publishers": ", ".join(top) or None})
         time.sleep(0.6)
-    return pd.DataFrame(rows, columns=["story_id", "ol_editions", "ol_languages", "ol_publishers"])
+    df = pd.DataFrame(rows, columns=OL_COLS)
+    df.attrs["failed"] = failed
+    return df
 
 
 def book_synopses(books: pd.DataFrame) -> pd.DataFrame:
@@ -269,15 +314,17 @@ def press_matches(stories: pd.DataFrame, press: pd.DataFrame) -> pd.DataFrame:
 # ---- all together -----------------------------------------------------------------------------
 def enrich(stories: pd.DataFrame) -> pd.DataFrame:
     stories = stories.drop_duplicates("story_id")
+    # the last enrichment: a source that does not answer this time keeps its last answers
+    old = pd.read_csv(ENRICH) if ENRICH.exists() else None
     arts = {r.story_id: r.wiki_article for r in stories.itertuples() if isinstance(r.wiki_article, str)}
     print(f"   wikidata: {len(arts)} stories with a Wikipedia page", flush=True)
-    wd = wikidata(arts)
-    web = stories[stories["format"] != "Book"]
-    print(f"   mangaupdates: {len(web)} webtoons and manga", flush=True)
-    mu = mangaupdates(web)
+    wd = keep_last(wikidata(arts), old, WD_COLS)
+    web = stories[stories["format"].isin(COMICS_AND_NOVELS)]
+    print(f"   mangaupdates: {len(web)} webtoons, manga, manhua and light novels", flush=True)
+    mu = keep_last(mangaupdates(web), old, MU_COLS)
     books = stories[stories["format"] == "Book"]
     print(f"   open library: translations and publishers of {len(books)} books", flush=True)
-    tr = translations(books)
+    tr = keep_last(translations(books), old, OL_COLS)
     press = press_matches(stories, collect_press())
     out = stories[["story_id"]].copy()
     for part in (wd, mu, tr, press):

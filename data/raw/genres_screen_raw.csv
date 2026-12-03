@@ -1349,24 +1349,24 @@ year,genre,n,label
 2025,Q130232,16,drama film
 2025,Q157443,17,comedy film
 2025,Q645928,1,biographical film
+2025,Q699,7,fairy tale
 2025,Q1431020,1,Franco-Belgian comics
 2025,Q1474729,1,humorous comics
 2025,Q2882221,1,speculative fiction comics
-2025,Q699,7,fairy tale
 2025,Q24723,1,literary fairy tale
 2025,Q24925,8,science fiction
 2025,Q15062348,3,dystopian fiction
+2025,Q37484,1,epic poem
+2025,Q21802675,4,adventure fiction
 2025,Q471839,5,science fiction film
 2025,Q663106,1,buddy film
 2025,Q859369,5,comedy drama
-2025,Q37484,1,epic poem
-2025,Q21802675,4,adventure fiction
 2025,Q80930,3,tragedy
-2025,Q2250271,2,epistolary fiction
-2025,Q16575965,8,horror fiction
 2025,Q19765983,2,romantic fiction
 2025,Q20669641,3,Gothic fiction
 2025,Q111019576,2,vampire fiction
+2025,Q2250271,2,epistolary fiction
+2025,Q16575965,8,horror fiction
 2025,Q343568,3,action-adventure game
 2025,Q1036289,1,construction and management simulation
 2025,Q21030988,1,survival game
@@ -1397,15 +1397,15 @@ year,genre,n,label
 2025,Q102429885,3,coming-of-age film
 2025,Q111278985,1,American football film
 2025,Q118612349,3,romantic comedy film
-2025,Q15637299,2,drama anime and manga
-2025,Q2367164,1,epic
-2025,Q102260654,1,body horror literature
 2025,Q465821,2,epistolary novel
+2025,Q15637299,2,drama anime and manga
 2025,Q200092,9,horror film
 2025,Q226730,1,silent film
 2025,Q2137852,1,vampire film
-2025,Q2016518,1,philosophical novel
+2025,Q2367164,1,epic
+2025,Q102260654,1,body horror literature
 2025,Q481315,1,absurdist literature
+2025,Q2016518,1,philosophical novel
 2025,Q1347298,4,serialized fiction
 2025,Q5937792,1,crime fiction
 2025,Q20737414,1,philosophical fiction
@@ -1424,22 +1424,22 @@ year,genre,n,label
 2025,Q35760,3,essay
 2025,Q1517777,1,historical non-fiction work
 2025,Q56315919,1,people's history
+2025,Q861402,1,educational television
+2025,Q1273568,3,children's television series
+2025,Q3327002,1,medieval film
 2025,Q188473,8,action film
 2025,Q319221,4,adventure film
 2025,Q1342372,1,monster film
 2025,Q1361932,1,family film
-2025,Q3327002,1,medieval film
-2025,Q861402,1,educational television
-2025,Q1273568,3,children's television series
 2025,Q5258881,1,werewolf film
 2025,Q2484376,6,thriller film
 2025,Q761469,1,science fiction comedy
+2025,Q130130466,1,sword and sorcery film
 2025,Q590103,2,psychological thriller
 2025,Q1200678,1,mystery film
-2025,Q130130466,1,sword and sorcery film
+2025,Q2743,1,musical play
 2025,Q224700,3,comedy horror
 2025,Q909586,1,splatter film
-2025,Q2743,1,musical play
 2025,Q4184,3,autobiography
 2025,Q5774663,1,historical play
 2025,Q1146335,2,teen film
@@ -1451,13 +1451,13 @@ year,genre,n,label
 2025,Q3056541,1,autobiographical novel
 2025,Q9378888,1,wuxia novel
 2025,Q21615367,1,children's novel
-2025,Q16976178,2,gods and demons fiction
 2025,Q326439,2,high fantasy
 2025,Q1057172,2,fantasy literature
 2025,Q10552833,2,Taoist literature
 2025,Q693,1,fable
 2025,Q512207,1,roman à clef
 2025,Q110540276,2,satirical fiction
+2025,Q16976178,2,gods and demons fiction
 2025,Q853630,1,slasher film
 2025,Q20649626,1,list of holiday horror films
 2025,Q28026639,1,Christmas film
@@ -1469,8 +1469,8 @@ year,genre,n,label
 2025,Q117318778,1,postmodern fiction
 2025,Q3454581,1,récit
 2025,Q11635,1,theatre
-2025,Q20664530,2,crime literature
 2025,Q1047337,1,genre art
+2025,Q20664530,2,crime literature
 2025,Q181001,1,erotica
 2025,Q747483,1,erotic literature
 2025,Q136472,1,historical fiction
@@ -1479,8 +1479,8 @@ year,genre,n,label
 2025,Q113259281,2,zombie fiction
 2025,Q136441256,1,Daomu Xiaoshuo
 2025,Q8253,3,fiction
-2025,Q111984153,2,young adult fiction
 2025,Q208628,1,hagiography
+2025,Q111984153,2,young adult fiction
 2025,Q333967,2,survival horror
 2025,Q1635956,1,interactive film
 2025,Q15637301,1,fantasy anime and manga
@@ -1499,46 +1499,46 @@ year,genre,n,label
 2025,Q1004,2,comic
 2025,Q93204,1,documentary film
 2025,Q1196408,1,historical fiction
-2025,Q667661,1,literary realism
 2025,Q15637305,2,mystery anime and manga
 2025,Q61942616,1,supernatural anime and manga
-2025,Q40831,1,comedy
-2025,Q2561438,1,slice of life
 2025,Q15286013,1,comedy anime and manga
 2025,Q101240934,1,historical anime and manga
-2025,Q122143112,1,live action/animated television series
+2025,Q667661,1,literary realism
+2025,Q40831,1,comedy
+2025,Q2561438,1,slice of life
 2025,Q794912,1,dark fantasy
+2025,Q1248788,1,realist novel
 2025,Q9326077,2,speculative fiction
 2025,Q6585139,2,mystery fiction
-2025,Q1248788,1,realist novel
+2025,Q122143112,1,live action/animated television series
 2025,Q7050677,1,Nordic Christmas calendar
-2025,Q628165,1,road movie
-2025,Q15712145,1,romantic comedy anime and manga
 2025,Q3238422,1,science fiction literature
+2025,Q15712145,1,romantic comedy anime and manga
+2025,Q628165,1,road movie
 2025,Q182015,2,thriller
 2025,Q26221026,1,noir fiction
 2025,Q275934,3,tokusatsu
-2025,Q738473,1,romance
 2025,Q113031155,1,domestic fiction
+2025,Q738473,1,romance
+2025,Q11338014,1,horror video game
+2025,Q33183362,1,walking simulator
 2025,Q1188977,1,urban fantasy
 2025,Q1762165,1,action fiction
 2025,Q2552040,1,web fiction
-2025,Q11338014,1,horror video game
-2025,Q33183362,1,walking simulator
 2025,Q101240878,1,suspense anime and manga
-2025,Q107356803,1,period novel
-2025,Q908667,1,war novel
-2025,Q15637310,1,romance anime and manga
 2025,Q111997258,1,action-adventure television series
+2025,Q908667,1,war novel
+2025,Q107356803,1,period novel
+2025,Q15637310,1,romance anime and manga
 2025,Q59126,1,xiaoshuo
 2025,Q27801,1,non-fiction literature
+2026,Q699,5,fairy tale
+2026,Q24723,3,literary fairy tale
 2026,Q343782,1,action television series
 2026,Q859369,5,comedy drama
 2026,Q1273568,6,children's television series
 2026,Q56064758,3,adventure television series
 2026,Q98526245,3,fantasy television series
-2026,Q699,5,fairy tale
-2026,Q24723,3,literary fairy tale
 2026,Q188473,2,action film
 2026,Q319221,4,adventure film
 2026,Q468478,1,space opera
@@ -1563,10 +1563,10 @@ year,genre,n,label
 2026,Q1196408,3,historical fiction
 2026,Q619593,1,Victorian literature
 2026,Q5054705,1,cautionary tale
-2026,Q185029,1,first-person shooter
-2026,Q333967,1,survival horror
 2026,Q380266,1,third-person shooter
 2026,Q1077883,1,biopunk
+2026,Q185029,1,first-person shooter
+2026,Q333967,1,survival horror
 2026,Q846224,2,fighting game
 2026,Q56451354,7,children's fiction
 2026,Q6585139,1,mystery fiction
@@ -1575,14 +1575,14 @@ year,genre,n,label
 2026,Q971480,2,modernist literature
 2026,Q1125133,1,fictional diary
 2026,Q5151421,1,comedy
+2026,Q121389176,1,humorous fiction
+2026,Q9335576,5,comedy television series
 2026,Q93204,1,documentary film
 2026,Q200092,4,horror film
 2026,Q644437,1,snuff film
 2026,Q1067324,1,exploitation film
 2026,Q1723850,1,cannibal film
 2026,Q8275050,3,children's book
-2026,Q121389176,1,humorous fiction
-2026,Q9335576,5,comedy television series
 2026,Q459290,1,independent film
 2026,Q1054574,1,romance film
 2026,Q959790,1,crime film
@@ -1639,9 +1639,9 @@ year,genre,n,label
 2026,Q138831212,1,adult animated film
 2026,Q1919632,1,melodrama
 2026,Q123198181,1,post-apocalyptic literature
+2026,Q118612349,1,romantic comedy film
 2026,Q3541116,1,true crime
 2026,Q7603925,1,documentary television program
-2026,Q118612349,1,romantic comedy film
 2026,Q224700,1,comedy horror
 2026,Q1747837,1,zombie comedy
 2026,Q3072049,1,zombie film
@@ -1651,30 +1651,30 @@ year,genre,n,label
 2026,Q67175872,1,thriller television series
 2026,Q101860688,2,paranormal television program
 2026,Q213051,3,non-fiction
-2026,Q2281511,1,spokon
 2026,Q20220309,1,horror television series
 2026,Q121388434,1,horror television program
+2026,Q2281511,1,spokon
 2026,Q140472311,3,science fiction television series
 2026,Q108281294,1,LGBT fiction
 2026,Q111984153,1,young adult fiction
+2026,Q11163999,1,children's and young adult literature
+2026,Q208505,1,crime novel
 2026,Q1050023,1,casual game
 2026,Q27670585,1,science fiction video game
 2026,Q133927160,1,social deduction video game
-2026,Q11163999,1,children's and young adult literature
-2026,Q208505,1,crime novel
 2026,Q15428604,1,slice of life anime and manga
 2026,Q24925,3,science fiction
-2026,Q1711400,1,youth series
 2026,Q2882223,1,historical comics
 2026,Q20087918,1,action comics
+2026,Q1711400,1,youth series
 2026,Q2484376,1,thriller film
 2026,Q15637299,1,drama anime and manga
 2026,Q61942616,1,supernatural anime and manga
 2026,Q135684998,1,coming-of-age anime and manga
-2026,Q864825,1,collaborative fiction
-2026,Q138834419,1,creepypasta literature
 2026,Q738473,2,romance
 2026,Q858330,1,romance novel
+2026,Q864825,1,collaborative fiction
+2026,Q138834419,1,creepypasta literature
 2026,Q11338014,3,horror video game
 2026,Q121437401,1,romantic suspense fiction
 2026,Q182015,1,thriller
@@ -1687,19 +1687,19 @@ year,genre,n,label
 2026,Q7225114,1,political satire
 2026,Q4184,1,autobiography
 2026,Q120742462,1,detective literature
-2026,Q908667,2,war novel
 2026,Q11635,1,theatre
 2026,Q18211073,1,LGBT literature
+2026,Q908667,2,war novel
 2026,Q399811,1,Japanese television drama
 2026,Q56320653,1,espionage television series
 2026,Q111997258,1,action-adventure television series
-2026,Q286328,1,psychological novel
 2026,Q1782964,1,science fiction comics
+2026,Q286328,1,psychological novel
 2026,Q629917,1,Jidaigeki
 2026,Q27801,1,non-fiction literature
 2026,Q192239,1,historical novel
 2026,Q7579932,1,sports novel
-2026,Q20664817,1,detective novel
-2026,Q33111443,1,boys' love
 2026,Q59126,1,xiaoshuo
 2026,Q131084,1,libretto
+2026,Q33111443,1,boys' love
+2026,Q20664817,1,detective novel

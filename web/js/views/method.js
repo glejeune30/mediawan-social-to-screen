@@ -21,8 +21,9 @@ export function render(el, store) {
 
   <div class="three fade-in">
     <div class="qcard"><div class="qnum">1</div><h3>Le buzz accélère-t-il ?</h3>
-      <div class="muted">Webtoons et mangas : croissance des fans AniList sur 90 jours. Livres : ajouts de lecteurs Open Library
-      sur 24 h comparés à la semaine d'avant. Part de la croissance : <b>${s.accelGrowthShare} %</b>, le reste pour
+      <div class="muted">BD, light novels et anime : croissance des fans AniList sur 90 jours. Livres : ajouts de lecteurs Open Library
+      sur 24 h comparés à la semaine d'avant. Séries et films étrangers : croissance de leur audience chez eux sur 3 mois
+      (vues cumulées de leur page Wikipedia dans leur langue). Part de la croissance : <b>${s.accelGrowthShare} %</b>, le reste pour
       le volume d'activité. Chaque histoire est classée parmi celles de son format.</div></div>
     <div class="qcard"><div class="qnum">2</div><h3>Se propage-t-il ?</h3>
       <div class="muted">Oui si sa page Wikipedia a moins de <b>${s.spreadPageAgeMonths} mois</b>, ou si ses vues
@@ -37,7 +38,8 @@ export function render(el, store) {
     <div class="formula">Score = 100 × ( <b>${w(s.wAccel)}</b> × accélération + <b>${w(s.wUnaware)}</b> × méconnaissance + <b>${w(s.wSpread)}</b> × diffusion )${
       activeExtensions(s).some((e) => e.points) ? ` <span class="formula-ext">+ points des extensions : ${activeExtensions(s).filter((e) => e.points).map((e) => esc(e.label)).join(", ")}</span>` : ""}</div>
     <div class="table-wrap" style="box-shadow:none;border:1px solid var(--line)"><table><tbody>
-      <tr><td>${pill("Already adapted")}</td><td>Un anime est listé sur AniList, ou Wikipedia ou Wikidata signale une adaptation (série, film).</td></tr>
+      <tr><td>${pill("Already adapted")}</td><td>Un anime est listé sur AniList, ou Wikipedia ou Wikidata signale une adaptation (série, film).
+        Anime, séries et films étrangers : un remake ou une adaptation en prises de vues réelles est listé sur Wikidata.</td></tr>
       <tr><td>${pill("Act now")}</td><td>Dans les <b>${100 - s.actNowPct} %</b> qui accélèrent le plus dans leur format${s.sustainMonths > 0
         ? ` (BD et light novels : en gain de fans, <b>au moins ${s.sustainMonths} mois sur les 4 derniers</b>)` : ""}${s.bigOnly
         ? ", avec <b>plus de fans que la moitié</b> des histoires du format" : ""}, et le grand public l'ignore encore${s.actNowNeedsSpread ? ", <b>et sa page Wikipedia confirme</b> (nouvelle ou en hausse)" : ""}.</td></tr>
@@ -70,6 +72,11 @@ export function render(el, store) {
       <li>AniList ne liste que les animes, Wikidata et la presse ne voient un contrat qu'une fois annoncé, et la détection
       automatique a raté 4 contrats sur 16 : les droits se vérifient à la main.</li>
       <li>Les jumeaux et les genres à l'écran expliquent une histoire ; testés sur le banc, ils ne prédisent pas un achat.</li>
+      <li>Wikipedia refuse parfois nos recherches : une histoire qu'il n'a pas encore vérifiée n'a pas d'alerte
+      « Agir maintenant » (fenêtre « Notoriété à vérifier ») avant la prochaine collecte.</li>
+      <li>Anime, séries et films étrangers ne sont pas testés sur le passé : un remake se signe sans date publique fiable.
+      Leurs alertes sont un repérage, sans alerte prioritaire. Wikipedia n'y mesure qu'une partie du public, et seulement
+      dans 14 langues.</li>
       <li>Le classement est relatif : le haut de la liste est le signal le plus fort de la semaine, pas une garantie de succès.</li>
     </ul>
   </section>`;

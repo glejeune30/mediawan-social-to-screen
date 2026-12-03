@@ -39,11 +39,12 @@ def read_suivi() -> dict:
 
 # progress lines printed by scripts/run_watchlist.py -> label shown on the button
 STEPS = {
-    "1/4": "1/4 · AniList : webtoons, mangas, manhua, romans web…",
-    "2/4": "2/4 · Open Library : romans récents…",
-    "3/4": "3/4 · Wikipedia : pages et vues…",
+    "1/5": "1/5 · AniList : webtoons, mangas, manhua, romans web, anime…",
+    "2/5": "2/5 · Open Library : romans récents…",
+    "3/5": "3/5 · Wikidata : séries et films étrangers…",
+    "4/5": "4/5 · Wikipedia : pages et vues…",
     "Enrichment": "Droits, sagas, traductions, presse…",
-    "4/4": "4/4 · Calcul des scores…",
+    "5/5": "5/5 · Calcul des scores…",
     "saved ": "Mise à jour de l'interface…",
 }
 

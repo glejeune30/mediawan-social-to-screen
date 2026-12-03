@@ -1,5 +1,5 @@
 // The story page, opened as a panel on the right.
-import { STATUS, STAGES, RIGHTS, WINDOW } from "../config.js";
+import { STATUS, STAGES, RIGHTS, WINDOW, SCREEN, HOME_VIEWS, LANG_FR } from "../config.js";
 import { lineChart, barChart, scoreRing } from "../charts.js";
 import { esc, icon, pill, cover, fmtLabel, fmtDate, nf, toast } from "../ui.js";
 import { contact, formatAdvice, genreScreen, LEVELS, confirmed, priorityPill } from "../insights.js";
@@ -24,14 +24,20 @@ export function openStory(store, id) {
     ["Diffusion", r.spreading, s.wSpread / sum, "#8E74C2", r.spreading ? "page récente ou vues en hausse" : "pas de hausse visible"],
   ];
   let community = "";
-  if (r.format !== "Book" && ser.fans?.length) {
+  if (HOME_VIEWS.has(r.format) && ser.fans?.length) {
+    const lang = LANG_FR[r.screen?.lang] || "sa langue";
+    community = `<div><h3>Audience chez elle : vues de sa page Wikipedia en ${esc(lang)}, cumulées</h3>${lineChart(ser.fans, { label: `Vues cumulées (Wikipedia en ${lang})` })}</div>`;
+  } else if (r.format !== "Book" && ser.fans?.length) {
     community = `<div><h3>Fans sur AniList</h3>${lineChart(ser.fans, { label: "Fans sur AniList" })}</div>`;
   } else if (ser.reader_activity?.length) {
     community = `<div><h3>Activité des lecteurs sur Open Library</h3>${barChart(
       ser.reader_activity.map(([l, v]) => [l, v, l.startsWith("Average") ? "Jour moyen (semaine d'avant)" : "Dernières 24 h"]),
       { color: "#B7AFCB", highlightLast: true, label: "Activité des lecteurs" })}</div>`;
   }
-  let wiki = `<div class="callout"><b>Pas encore de page Wikipedia en anglais.</b> Le grand public ne la connaît pas :
+  let wiki = SCREEN.has(r.format)
+    ? `<div class="callout"><b>Pas encore de page Wikipedia en anglais.</b> Hors de chez elle, le grand public ne la
+      connaît pas encore : le moment où ses droits de remake coûtent le moins.</div>`
+    : `<div class="callout"><b>Pas encore de page Wikipedia en anglais.</b> Le grand public ne la connaît pas :
     Heartstopper non plus n'en avait pas quand Netflix a commandé la série.</div>`;
   if (ser.wikipedia_views?.length) {
     const pts = ser.wikipedia_views.map(([d, v]) => [d, v, new Date(d).toLocaleDateString("fr-FR", { month: "short", year: "2-digit" })]);
@@ -44,7 +50,7 @@ export function openStory(store, id) {
       <div style="min-width:0">
         ${pill(r.status)}${priorityPill(r)}${confirmed(r) ? `<span class="pill pill-sm confirmed">${icon("check", 12)} confirmée</span>` : ""}
         <h2>${esc(r.title)}</h2>
-        <div class="d-meta">${esc(r.author || "Auteur inconnu")} · ${fmtLabel(r.format)}${r.year ? ` · première publication ${r.year}` : ""}</div>
+        <div class="d-meta">${SCREEN.has(r.format) && r.screen?.native && r.screen.native !== r.title ? `${esc(r.screen.native)} · ` : ""}${esc(r.author || (SCREEN.has(r.format) ? "Réalisation inconnue" : "Auteur inconnu"))} · ${fmtLabel(r.format)}${r.country ? ` · ${esc(r.country)}` : ""}${r.year ? ` · ${SCREEN.has(r.format) ? "sortie" : "première publication"} ${r.year}` : ""}</div>
         <div class="d-tags">${r.genres.map((g) => `<span class="tag">${esc(g)}</span>`).join("")}</div>
         <div class="d-actions">
           <button class="btn d-follow ${f ? "on" : ""}" id="d-follow">${icon(f ? "check" : "bookmark", 16)}
@@ -83,10 +89,10 @@ export function openStory(store, id) {
       ${wiki}
       ${historyBlock(r)}
       <div class="d-links">
-        <a class="btn" href="${esc(r.src)}" target="_blank" rel="noopener">${icon("external", 16)} ${r.format !== "Book" ? "Page AniList" : "Page Open Library"}</a>
-        ${r.wikiUrl ? `<a class="btn" href="${esc(r.wikiUrl)}" target="_blank" rel="noopener">${icon("external", 16)} Wikipedia</a>` : ""}
+        <a class="btn" href="${esc(r.src)}" target="_blank" rel="noopener">${icon("external", 16)} ${sourceLabel(r)}</a>
+        ${r.wikiUrl ? `<a class="btn" href="${esc(r.wikiUrl)}" target="_blank" rel="noopener">${icon("external", 16)} Wikipedia${HOME_VIEWS.has(r.format) ? " en anglais" : ""}</a>` : ""}
         ${x.muUrl ? `<a class="btn" href="${esc(x.muUrl)}" target="_blank" rel="noopener">${icon("external", 16)} MangaUpdates</a>` : ""}
-        <a class="btn" href="https://www.google.com/search?q=${encodeURIComponent(`"${r.title}" adaptation rights`)}" target="_blank" rel="noopener">${icon("search", 16)} Chercher les droits</a>
+        <a class="btn" href="https://www.google.com/search?q=${encodeURIComponent(`"${r.title}" ${SCREEN.has(r.format) ? "remake rights" : "adaptation rights"}`)}" target="_blank" rel="noopener">${icon("search", 16)} Chercher les droits</a>
       </div>
     </div>`;
   const drawer = document.getElementById("drawer");
@@ -133,8 +139,14 @@ function followBlock(f) {
 /** What our sources say about the rights: adaptations listed, trade press, licences. */
 export function rightsBlock(r, x) {
   const items = [];
-  if (r.adapted) items.push(["warn", `Adaptation déjà listée : ${r.adaptation || "voir les sources"}`]);
-  if (x.wdAdaptations && !r.adapted) items.push(["warn", `Wikidata : ${x.wdAdaptations}`]);
+  const screen = SCREEN.has(r.format);
+  if (r.adapted) items.push(["warn", `${screen ? "Remake ou adaptation déjà listé" : "Adaptation déjà listée"} : ${r.adaptation || "voir les sources"}`]);
+  // an anime: its other anime are not a remake, only its live-action adaptations count
+  const listed = r.format === "Anime" ? x.wdLiveAdaptations : x.wdAdaptations;
+  if (listed && !r.adapted) items.push(["warn", `Wikidata : ${listed}`]);
+  if (r.format === "Anime" && x.wdAdaptations && !x.wdLiveAdaptations) {
+    items.push(["info", `Déjà en animation (Wikidata : ${x.wdAdaptations}) : rien en prises de vues réelles.`]);
+  }
   if (x.press?.length) {
     items.push(["warn", `Citée dans la presse professionnelle avec des mots de contrat (option, droits, série…) :`]);
     for (const p of x.press) items.push(["press", `<a href="${esc(p.link)}" target="_blank" rel="noopener">${esc(p.title)}</a>
@@ -146,7 +158,9 @@ export function rightsBlock(r, x) {
       : "Pas encore d'édition anglaise sous licence (MangaUpdates).", true]);
   }
   if (!items.some(([k]) => k === "warn")) {
-    items.unshift(["ok", "Aucune trace de contrat dans nos sources (AniList, Wikipedia, Wikidata, presse professionnelle archivée). À confirmer auprès de l'éditeur."]);
+    items.unshift(["ok", screen
+      ? "Aucun remake ni contrat dans nos sources (Wikidata, Wikipedia, presse professionnelle archivée). À confirmer auprès du producteur ou du studio."
+      : "Aucune trace de contrat dans nos sources (AniList, Wikipedia, Wikidata, presse professionnelle archivée). À confirmer auprès de l'éditeur."]);
   }
   return `<div class="rights"><h3>${icon("shield", 16)} Droits et contrats</h3>
     <ul class="checks">${items.map(([k, t, html]) => `<li class="chk-${k}">${html ? t : esc(t)}</li>`).join("")}</ul></div>`;
@@ -173,6 +187,19 @@ export function twinsBlock(r) {
 export function contactBlock(r) {
   const c = contact(r);
   const adv = formatAdvice(r);
+  if (c.screen) {     // anime, series, film: who made it, what it comes from
+    const based = r.format === "Anime" ? null : c.basedOn;
+    return `<div class="contact"><h3>${icon("users", 16)} Contact et format</h3>
+    <dl class="kv">
+      <dt>${esc(c.roleLabel)}</dt><dd>${c.original ? `${esc(c.original)} <span class="muted">(${esc(c.source)})</span>` : `<span class="muted">non trouvé dans nos sources</span>`}</dd>
+      ${c.network ? `<dt>Diffuseur</dt><dd>${esc(c.network)}</dd>` : ""}
+      ${based ? `<dt>D'après</dt><dd>${esc(based)} <span class="muted">(les droits de l'œuvre d'origine comptent aussi)</span></dd>` : ""}
+      <dt>${r.format === "Anime" ? "Auteur" : "Réalisation"}</dt><dd>${esc(c.author || "inconnu")}</dd>
+      <dt>Format conseillé</dt><dd><b>${esc(adv.label)}</b> <span class="muted">· ${esc(adv.why)}</span></dd>
+    </dl>
+    <div class="d-links" style="margin-top:8px">${c.links.map((l) => `<a class="btn" href="${esc(l.url)}" target="_blank" rel="noopener">${icon("search", 14)} Droits de remake chez ${esc(l.who)}</a>`).join("")}</div>
+  </div>`;
+  }
   return `<div class="contact"><h3>${icon("users", 16)} Contact et format</h3>
     <dl class="kv">
       <dt>Éditeur d'origine</dt><dd>${c.original ? `${esc(c.original)} <span class="muted">(${esc(c.source)})</span>` : `<span class="muted">non trouvé dans nos sources</span>`}</dd>
@@ -182,6 +209,12 @@ export function contactBlock(r) {
     </dl>
     <div class="d-links" style="margin-top:8px">${c.links.map((l) => `<a class="btn" href="${esc(l.url)}" target="_blank" rel="noopener">${icon("search", 14)} Droits chez ${esc(l.who)}</a>`).join("")}</div>
   </div>`;
+}
+
+/** Label of the link to the story's source page. */
+export function sourceLabel(r) {
+  if (HOME_VIEWS.has(r.format)) return `Wikipedia en ${LANG_FR[r.screen?.lang] || "langue d'origine"}`;
+  return r.format !== "Book" ? "Page AniList" : "Page Open Library";
 }
 
 export function synopsisBlock(text) {

@@ -219,6 +219,8 @@ def main() -> None:
     library = [p for p in bench if p["role"] == "adapted"]
     twins = {}
     for s in radar_profiles(snapshot):
+        if s["format"] not in FAMILY:      # anime, series and films: no adapted story to compare with
+            continue
         scored = sorted(((similarity(s, b), b) for b in library), key=lambda x: -x[0][0])[:2]
         twins[s["id"]] = [{
             "title": b["title"], "format": b["format"], "sim": round(sc, 2), "why": why,

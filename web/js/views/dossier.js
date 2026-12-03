@@ -47,7 +47,8 @@ export function render(el, store, ctx) {
     ${potentialBlock(r, r.x || {}, d)}
     ${f ? `<div><h3>Suivi de l'équipe</h3><p style="margin:0"><b>${esc(STAGES.find((s) => s.id === f.stage)?.label || "")}</b>
       · ${rightsBadge(f.rights, RIGHTS)}</p>${f.note ? `<p class="synopsis" style="margin-top:6px">${esc(f.note)}</p>` : ""}</div>` : ""}
-    <footer class="doc-foot">Sources : ${r.format !== "Book" ? "AniList" : "Open Library"}, Wikipedia, Wikidata${r.x?.muUrl ? ", MangaUpdates" : ""}.
+    <footer class="doc-foot">Sources : ${r.format === "Series" || r.format === "Film" ? "Wikipedia dans sa langue"
+      : r.format !== "Book" ? "AniList" : "Open Library"}, Wikipedia, Wikidata${r.x?.muUrl ? ", MangaUpdates" : ""}.
       Fiche : <a href="${esc(r.src)}">${esc(r.src)}</a>. Généré par Story Radar le ${esc(fmtDate(new Date().toISOString()))}.
       Les jumeaux et la fenêtre d'achat sont des repères, pas des prédictions.</footer>
   </article>`;

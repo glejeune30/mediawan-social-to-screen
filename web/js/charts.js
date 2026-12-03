@@ -1,5 +1,5 @@
 // Story Radar — hand-made SVG charts (no library): polar radar, map, line, bars, timeline, ring.
-import { STATUS, PALETTE, comicsLabel } from "./config.js";
+import { STATUS, PALETTE, radarSectors, radarAngle } from "./config.js";
 import { awareness, k } from "./scoring.js";
 import { esc, nf, fmtMonths } from "./ui.js";
 
@@ -9,16 +9,34 @@ const niceStep = (max, n = 4) => {
   return [1, 2, 2.5, 5, 10].map((m) => m * p).find((s) => s >= raw) || p * 10;
 };
 
-/** The radar: closer to the centre = higher score. Books on the left, webtoons on the right. */
+/** The radar: closer to the centre = higher score. Books on the left, comics on the right, works
+ *  already on screen (anime, series, films) in a sector of their own when there are some. */
 export function polarRadar(rows, { sweep = true } = {}) {
   const S = 600, cx = 300, cy = 300, R = 250;
   const rad = (score) => R * (0.08 + 0.92 * (1 - score / 100));
+  const sectors = radarSectors(rows);
   const pos = (r) => {
     const t = (hash(r.id) % 997) / 997;
-    const deg = (r.format !== "Book" ? 14 : 194) + t * 152;
-    const a = (deg * Math.PI) / 180, d = rad(r.score);
+    const a = (radarAngle(sectors, r, t) * Math.PI) / 180, d = rad(r.score);
     return [cx + d * Math.sin(a), cy - d * Math.cos(a)];
   };
+  // a label per sector, near the rim in its middle (two halves: top left and top right, as before)
+  const labels = sectors.map((s) => {
+    let x, y;
+    if (sectors.length === 2) {
+      [x, y] = [cx + (s.id === "books" ? -1 : 1) * R * 0.72, cy - R * 0.92];
+    } else {
+      const a = ((s.from + s.span / 2) * Math.PI) / 180;
+      [x, y] = [cx + R * 1.06 * Math.sin(a), cy - R * 1.06 * Math.cos(a) + 4];
+    }
+    return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" class="half-label" text-anchor="middle">${esc(s.label)}</text>`;
+  }).join("");
+  // the lines between sectors (as before: one vertical line between the two halves)
+  const splits = sectors.length === 2 ? `<line x1="${cx}" y1="${cy - R - 8}" x2="${cx}" y2="${cy + R + 8}" class="axis-split"/>`
+    : sectors.map((s) => {
+      const a = ((s.from - 7) * Math.PI) / 180;
+      return `<line x1="${cx}" y1="${cy}" x2="${(cx + (R + 8) * Math.sin(a)).toFixed(1)}" y2="${(cy - (R + 8) * Math.cos(a)).toFixed(1)}" class="axis-split"/>`;
+    }).join("");
   const rings = [80, 60, 40, 20].map((s) => `
     <circle cx="${cx}" cy="${cy}" r="${rad(s)}" class="ring"/>
     <text x="${cx + 6}" y="${cy - rad(s) + 14}" class="ring-label">${s}</text>`).join("");
@@ -41,11 +59,10 @@ export function polarRadar(rows, { sweep = true } = {}) {
     </defs>
     <circle cx="${cx}" cy="${cy}" r="${R}" fill="url(#polar-bg)" class="ring ring-outer"/>
     ${rings}
-    <line x1="${cx}" y1="${cy - R - 8}" x2="${cx}" y2="${cy + R + 8}" class="axis-split"/>
+    ${splits}
     ${sweep ? `<g class="sweep"><path d="${wedge}" fill="url(#polar-sweep)"/>
       <line x1="${cx}" y1="${cy}" x2="${cx}" y2="${cy - R}" class="sweep-line"/></g>` : ""}
-    <text x="${cx - R * 0.72}" y="${cy - R * 0.92}" class="half-label" text-anchor="middle">LIVRES</text>
-    <text x="${cx + R * 0.72}" y="${cy - R * 0.92}" class="half-label" text-anchor="middle">${comicsLabel(rows)}</text>
+    ${labels}
     ${dots}
     <circle cx="${cx}" cy="${cy}" r="5" style="fill:var(--text)"/>
   </svg>`;

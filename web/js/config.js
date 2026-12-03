@@ -21,19 +21,56 @@ export const STATUSES = [
 ];
 export const STATUS = Object.fromEntries(STATUSES.map((s) => [s.id, s]));
 
-export const FORMATS = { Book: "Livre", Webtoon: "Webtoon", Manga: "Manga", Manhua: "Manhua", Novel: "Light novel" };
+export const FORMATS = { Book: "Livre", Webtoon: "Webtoon", Manga: "Manga", Manhua: "Manhua", Novel: "Light novel",
+  Anime: "Anime", Series: "Série", Film: "Film" };
 // plural used in the reasons ("top 3 % des webtoons suivis") and the setting that shows each format
-export const FORMAT_KIND = { Book: "livres", Webtoon: "webtoons", Manga: "mangas", Manhua: "manhua", Novel: "light novels" };
+export const FORMAT_KIND = { Book: "livres", Webtoon: "webtoons", Manga: "mangas", Manhua: "manhua", Novel: "light novels",
+  Anime: "anime", Series: "séries", Film: "films" };
 // "a big community" (priority alerts): the median AniList fans of the large test bench's stories over
 // its last 12 months, as in src/radar/watchlist.py. Light novels and books were not tested.
 export const PRIORITY_FANS = { Manga: 11600, Webtoon: 12100, Manhua: 4300 };
-export const SHOW_KEY ={ Book: "showBooks", Webtoon: "showWebtoons", Manga: "showMangas", Manhua: "showManhua", Novel: "showNovels" };
-/** Label of the right half of the radar (everything AniList follows), from the formats present. */
+export const SHOW_KEY = { Book: "showBooks", Webtoon: "showWebtoons", Manga: "showMangas", Manhua: "showManhua",
+  Novel: "showNovels", Anime: "showAnime", Series: "showSeries", Film: "showFilms" };
+// works already on screen, watched for their remake rights (src/radar/sources/screen.py). Series and
+// films have no fans: their "fans" are their views at home (Wikipedia in their language), added up.
+export const SCREEN = new Set(["Anime", "Series", "Film"]);
+export const HOME_VIEWS = new Set(["Series", "Film"]);
+export const LANG_FR = { ko: "coréen", ja: "japonais", es: "espagnol", it: "italien", de: "allemand", tr: "turc",
+  da: "danois", sv: "suédois", no: "norvégien", nl: "néerlandais", pl: "polonais", he: "hébreu",
+  pt: "portugais", zh: "chinois" };
+/** Label of the comics part of the radar (everything AniList follows but anime), from the formats present. */
 export const comicsLabel = (rows) => {
   const f = new Set(rows.map((r) => r.format));
   if (f.has("Novel")) return "BD ET LIGHT NOVELS";
   if (f.has("Manga") || f.has("Manhua")) return "WEBTOONS · MANGAS";
   return "WEBTOONS";
+};
+/** The radar's sectors, as angles from 12 o'clock, clockwise: comics and novels, works already on
+ *  screen, books. Without anime, series or film: the two halves as before. With them, each sector
+ *  gets room in proportion to the square root of its number of stories. */
+export function radarSectors(rows) {
+  const groups = [
+    { id: "comics", label: comicsLabel(rows), test: (f) => f !== "Book" && !SCREEN.has(f) },
+    { id: "screen", label: "ANIME · SÉRIES · FILMS", test: (f) => SCREEN.has(f) },
+    { id: "books", label: "LIVRES", test: (f) => f === "Book" },
+  ].map((g) => ({ ...g, n: rows.filter((r) => g.test(r.format)).length }));
+  if (!groups[1].n) {
+    return [{ ...groups[0], from: 14, span: 152 }, { ...groups[2], from: 194, span: 152 }];
+  }
+  const present = groups.filter((g) => g.n > 0);
+  const gap = 14, free = 360 - gap * present.length;
+  const w = present.map((g) => Math.sqrt(g.n)), total = w.reduce((a, b) => a + b, 0);
+  let at = gap / 2;
+  return present.map((g, i) => {
+    const s = { ...g, from: at, span: (free * w[i]) / total };
+    at += s.span + gap;
+    return s;
+  });
+}
+/** Angle (degrees from 12 o'clock) of a story on the radar: its sector, at a stable place in it. */
+export const radarAngle = (sectors, r, t) => {
+  const s = sectors.find((x) => x.test(r.format)) || sectors[0];
+  return s.from + t * s.span;
 };
 
 // Default settings = the rules presented to the jury (same results as the Python pipeline).
@@ -47,7 +84,8 @@ export const CORE_DEFAULTS = {
   // options, off by default: a lasting acceleration, or "Act now" for big communities only
   priorityBig: true, sustainMonths: 0, bigOnly: false,
   spreadGrowthPct: 25, spreadPageAgeMonths: 12,
-  showBooks: true, showWebtoons: true, showMangas: true, showManhua: true, showNovels: true, hideAdapted: true,
+  showBooks: true, showWebtoons: true, showMangas: true, showManhua: true, showNovels: true,
+  showAnime: true, showSeries: true, showFilms: true, hideAdapted: true,
   minFans: 0, minReaders: 0,
   radarSweep: true, theme: "control", radarView: "3d",
   // buying window: above these sizes a story is already well known, its rights likely expensive
@@ -66,6 +104,8 @@ export const WINDOWS = [
     help: "Communauté ou notoriété déjà grandes : droits probablement chers, ou déjà discutés." },
   { id: "early", label: "Trop tôt", color: "#DAD6E2", text: "#6B6680",
     help: "Pas encore d'accélération nette : à garder à l'œil." },
+  { id: "unchecked", label: "Notoriété à vérifier", color: "#B7AFCB", text: "#1F1A2E",
+    help: "Elle accélère, mais Wikipedia n'a pas répondu à nos recherches cette semaine : sa notoriété sera vérifiée à la prochaine collecte." },
   { id: "closed", label: "Fermée", color: "#DAD6E2", text: "#6B6680",
     help: "Une adaptation existe déjà ou est annoncée." },
 ];
@@ -126,6 +166,12 @@ export const SETTINGS_SCHEMA = [
   { group: "Périmètre", key: "showManhua", type: "toggle", label: "Manhua, BD chinoises (AniList)" },
   { group: "Périmètre", key: "showNovels", type: "toggle", label: "Light novels (AniList)",
     help: "Romans japonais illustrés, souvent l'origine des mangas et des animes. AniList ne liste presque pas de romans web coréens ou chinois." },
+  { group: "Périmètre", key: "showAnime", type: "toggle", label: "Anime (AniList)",
+    help: "Séries et films d'animation, suivis pour leurs droits de remake en prises de vues réelles." },
+  { group: "Périmètre", key: "showSeries", type: "toggle", label: "Séries étrangères (Wikidata, Wikipedia)",
+    help: "Séries en prises de vues réelles sorties depuis moins de 2 ans (Corée, Japon, Espagne, Italie, Allemagne, Turquie, pays nordiques…), parmi les pages les plus lues de leur Wikipedia : droits de remake." },
+  { group: "Périmètre", key: "showFilms", type: "toggle", label: "Films étrangers (Wikidata, Wikipedia)",
+    help: "Même chose pour les films. Leur audience « chez eux » = les vues de leur page Wikipedia dans leur langue." },
   { group: "Périmètre", key: "hideAdapted", type: "toggle", label: "Masquer les histoires déjà adaptées" },
   { group: "Périmètre", key: "minFans", type: "select", label: "Histoires suivies sur AniList : au moins",
     options: [[0, "tous"], [1000, "1 000 fans"], [5000, "5 000 fans"], [20000, "20 000 fans"]] },
@@ -188,11 +234,12 @@ export const NAV = [
 ];
 
 export const SOURCES = [
-  ["AniList", "Fans de webtoons, mangas, manhua et light novels (communauté)", "API publique, sans clé", "live"],
+  ["AniList", "Fans de webtoons, mangas, manhua, light novels et anime (communauté)", "API publique, sans clé", "live"],
   ["Open Library", "Lecteurs de livres (communauté)", "API publique, sans clé", "live"],
   ["Wikipedia", "Notoriété auprès du grand public", "API officielle, sans clé", "live"],
+  ["Wikipedia dans la langue d'origine", "Audience des séries et films étrangers chez eux (coréen, japonais, espagnol, italien…) et leur place dans les 1 000 pages les plus lues", "API officielle, sans clé", "live"],
   ["Google Trends", "Recherches du grand public (test sur le passé)", "Client non officiel", "live"],
-  ["Wikidata", "Films et séries tirés d'une histoire, séries de livres, éditeurs, genres adaptés chaque année", "API officielle, sans clé", "live"],
+  ["Wikidata", "Films et séries tirés d'une histoire ou refaits (remakes), séries et films étrangers récents, séries de livres, éditeurs, genres adaptés chaque année", "API officielle, sans clé", "live"],
   ["MangaUpdates", "Éditeurs d'origine et étrangers, chapitres, série terminée (webtoons, mangas, manhua, light novels)", "API officielle, sans clé", "live"],
   ["Open Library (éditions)", "Langues de traduction (livres)", "API publique, sans clé", "live"],
   ["Presse professionnelle", "Annonces de contrats : Deadline, Variety, Hollywood Reporter, Anime News Network", "Flux RSS publics, archivés à chaque collecte", "live"],
