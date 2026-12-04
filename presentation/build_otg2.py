@@ -305,17 +305,27 @@ NOTES = {
          "de 19 % et la science-fiction de 15 %. Le thriller recule de 43 %. Ce que nous cherchons : des genres encore "
          "rares à l'écran, mais qui montent. Et vos équipes peuvent cocher leurs genres cibles : le radar les fait "
          "remonter. Gabriel ?"),
-        (7, "Gabriel", "0:50", f"Merci Gabin. Justifier par la donnée. Nous avons rejoué le radar sur {F['bench_n']} "
-         "mangas, webtoons et manhua parus entre 2018 et 2022, avec des règles écrites avant de regarder les résultats. "
-         f"Il repère {F['seen']} des {F['adapted']} adaptations, en médiane {F['lead']} mois avant leur annonce : deux "
-         "ans et demi d'avance. Mais pour dire laquelle sera adaptée, il fait à peine mieux que le hasard : "
-         f"{dec(F['oe_live'], 'fr')} fois. Le buzz construit le vivier, il ne choisit pas. Une seule variante fait "
-         f"mieux à coup sûr : une accélération sur une communauté déjà grande, {dec(F['oe_big'], 'fr')} fois le "
-         "hasard. C'est notre étoile prioritaire."),
-        (8, "Gabriel", "0:30", "La vraie opportunité pour Mediawan, c'est ce temps d'avance, sur des histoires que les "
-         "plateformes regardent peu. Un exemple : Homeland était au départ une série israélienne. Cette semaine, une "
-         "nouvelle série israélienne, The Escape, est la deuxième page la plus lue de Wikipedia en hébreu, et n'a "
-         "toujours pas de page en anglais. D'ici la finale, nous voulons construire avec vous le top 10 commenté."),
+        (7, "Gabriel", "1:05", f"Merci Gabin. Vous nous avez demandé de justifier nos choix par la donnée. Alors nous "
+         f"avons fait un vrai test, pas un exemple choisi après coup. Nous avons pris les {F['bench_n']} mangas, "
+         "webtoons et manhua les plus suivis parus entre 2018 et 2022, et nous avons rejoué le radar mois par mois, "
+         "avec seulement ce qu'on savait à l'époque. [Les règles ont été écrites et publiées sur GitHub avant de "
+         "récupérer les données : impossible de les ajuster après coup.] Résultat : le radar repère "
+         f"{F['seen']} des {F['adapted']} adaptations, en médiane {F['lead']} mois avant leur annonce. Deux ans et "
+         "demi d'avance : le temps d'optionner une histoire quand elle coûte encore peu. Mais soyons honnêtes : pour "
+         f"dire laquelle sera adaptée, il fait à peine mieux que le hasard, {dec(F['oe_live'], 'fr')} fois. Le buzz "
+         "construit le vivier, il ne choisit pas. Nous avons donc testé sept variantes. Une seule fait mieux à coup "
+         "sûr : une histoire qui accélère alors que sa communauté est déjà dans la moitié la plus suivie de son "
+         f"format. {dec(F['oe_big'], 'fr')} fois mieux que le hasard, et deux fois plus d'alertes par mois pour une "
+         "future adaptation. C'est notre étoile prioritaire. [Et en comptant aussi les séries et films en prises de "
+         "vues réelles, la conclusion ne change pas.]"),
+        (8, "Gabriel", "0:40", "Pourquoi est-ce une vraie opportunité pour Mediawan ? Parce que ce temps d'avance "
+         "porte sur des histoires que les grandes plateformes regardent peu : des webtoons coréens, des manhua chinois, "
+         "des séries étrangères. Un exemple : Homeland, l'une des séries américaines les plus connues, était au départ "
+         "une série israélienne, Hatufim. Cette semaine, une nouvelle série israélienne, The Escape, est la deuxième "
+         "page la plus lue de Wikipedia en hébreu, et n'a toujours pas de page en anglais : hors d'Israël, le grand "
+         "public ne la connaît pas encore. C'est le moment où des droits de remake coûtent le moins. D'ici la finale du "
+         "11 décembre, nous voulons construire avec vous le top 10 commenté : pour chaque histoire, pourquoi elle, qui "
+         "appeler et sous quel format."),
         (9, "Gabriel", "0:10", "Une question pour vous : quels genres vos labels cherchent-ils ? Le radar les fera "
          "remonter. Merci, nous sommes prêts pour vos questions."),
     ],
@@ -348,17 +358,25 @@ NOTES = {
          "webtoon. Over the last three years, compared with the three before, action is up 19 percent and science "
          "fiction 15 percent. Thrillers are down 43 percent. What we look for: genres still rare on screen, but "
          "rising. And your teams can tick their target genres: the radar brings them up. Gabriel?"),
-        (7, "Gabriel", "0:50", f"Thank you, Gabin. Backing our choices with data. We replayed the radar on "
-         f"{F['bench_n']} manga, webtoons and manhua published between 2018 and 2022, with rules written before "
-         f"looking at the results. It flags {F['seen']} of the {F['adapted']} adaptations, a median of {F['lead']} "
-         "months before their announcement: two and a half years ahead. But to tell which one will be adapted, it is "
-         f"barely better than chance: {dec(F['oe_live'], 'en')} times. The buzz builds the pool; it does not choose. "
-         f"Only one variant does better for sure: an acceleration on an already big community, "
-         f"{dec(F['oe_big'], 'en')} times chance. That is our priority star."),
-        (8, "Gabriel", "0:30", "The real opportunity for Mediawan is this head start, on stories that platforms rarely "
-         "look at. One example: Homeland started as an Israeli series. This week, a new Israeli series, The Escape, is "
-         "the second most read page on Hebrew Wikipedia, and still has no English page. By the final, we want to build "
-         "the commented top 10 with you."),
+        (7, "Gabriel", "1:05", f"Thank you, Gabin. You asked us to back our choices with data. So we ran a real test, "
+         f"not an example picked afterwards. We took the {F['bench_n']} most followed manga, webtoons and manhua "
+         "published between 2018 and 2022, and replayed the radar month by month, with only what was known at the "
+         "time. [The rules were written and published on GitHub before we fetched the data: no way to tune them "
+         f"afterwards.] The result: the radar flags {F['seen']} of the {F['adapted']} adaptations, a median of "
+         f"{F['lead']} months before their announcement. Two and a half years ahead: time to option a story while it "
+         "is still cheap. But let us be honest: to tell which one will be adapted, it is barely better than chance, "
+         f"{dec(F['oe_live'], 'en')} times. The buzz builds the pool; it does not choose. So we tested seven variants. "
+         "Only one does better for sure: a story that accelerates while its community is already in the most "
+         f"followed half of its format. {dec(F['oe_big'], 'en')} times better than chance, and twice as many alerts "
+         "a month for a future adaptation. That is our priority star. [And counting live-action series and films "
+         "too, the conclusion does not change.]"),
+        (8, "Gabriel", "0:40", "Why is this a real opportunity for Mediawan? Because this head start is on stories "
+         "that the big platforms rarely look at: Korean webtoons, Chinese manhua, foreign series. One example: "
+         "Homeland, one of the best-known American series, started as an Israeli series, Hatufim. This week, a new "
+         "Israeli series, The Escape, is the second most read page on Hebrew Wikipedia, and still has no English "
+         "page: outside Israel, the mainstream does not know it yet. That is when remake rights cost the least. By the "
+         "final on 11 December, we want to build the commented top 10 with you: for each story, why it, who to call "
+         "and in which format."),
         (9, "Gabriel", "0:10", "One question for you: which genres are your labels looking for? The radar will bring "
          "them up. Thank you, we are ready for your questions."),
     ],
@@ -386,6 +404,17 @@ QA = {
         ("Gabriel", "Combien de fausses alertes ?",
          "Sur le grand banc, la règle seule sonne pour 230 témoins sur 354 ; avec l'étoile, 52 sur 354. C'est pour "
          "cela que l'étoile passe en premier."),
+        ("Gabriel", "Concrètement, « 1,4 fois mieux que le hasard », ça veut dire quoi ?",
+         "Sur les mangas du banc, 21 des 30 histoires marquées d'une étoile ont été adaptées, soit 70 %, contre 51 % "
+         "pour l'ensemble des mangas. Sur les webtoons, 4 sur 30, soit 13 %, contre 7 %. On compare chaque format à "
+         "son propre hasard, sinon une règle qui sonne surtout pour les mangas paraîtrait meilleure qu'elle n'est."),
+        ("Gabriel", "Pourquoi la date de l'annonce, et pas celle du contrat ?",
+         "Les options sont rarement publiques ; l'annonce, elle, est datée. Pour un anime, c'est le jour où AniList "
+         "crée sa fiche, et une alerte ne compte que si elle arrive au moins 3 mois avant. Les options étant souvent "
+         "signées plus tôt, nos 30 mois d'avance sont un maximum, pas une promesse."),
+        ("Gabriel", "Comment savoir que vous n'avez pas ajusté les règles pour avoir de bons résultats ?",
+         "Les huit règles et leurs seuils ont été publiés sur GitHub (commit daté du 1er décembre) avant de "
+         "récupérer les données du banc. Et nous montrons aussi les variantes qui ne marchent pas."),
         ("Gabin", "D'où viennent les chiffres des genres ?",
          "De Wikidata : les films et séries dont l'œuvre d'origine est un livre, un manga ou un webtoon, comptés par "
          "année et par genre."),
@@ -417,6 +446,17 @@ QA = {
         ("Gabriel", "How many false alarms?",
          "On the large bench, the rule alone fires for 230 of 354 controls; with the star, 52 of 354. That is why the "
          "star comes first."),
+        ("Gabriel", "In practice, what does “1.4 times better than chance” mean?",
+         "Among the bench's manga, 21 of the 30 stories with a star were adapted, 70%, against 51% for all manga. "
+         "Among webtoons, 4 of 30, 13%, against 7%. Each format is compared with its own chance level; otherwise a "
+         "rule firing mostly for manga would look better than it is."),
+        ("Gabriel", "Why the announcement date, not the deal date?",
+         "Options are rarely public; announcements are dated. For an anime, it is the day AniList creates its entry, "
+         "and an alert only counts if it comes at least 3 months earlier. Options are often signed earlier, so our "
+         "30 months ahead are a maximum, not a promise."),
+        ("Gabriel", "How do we know you did not tune the rules to get good results?",
+         "The eight rules and their thresholds were published on GitHub (commit dated 1 December) before the bench's "
+         "data was fetched. And we also show the variants that do not work."),
         ("Gabin", "Where do the genre figures come from?",
          "Wikidata: films and series whose source work is a book, a manga or a webtoon, counted by year and genre."),
         ("Christine", "What does it cost, and who runs it?",
